@@ -1,0 +1,33 @@
+{{template "head" "Projects"}}
+<main class="max-w-2xl mx-auto p-4 space-y-6">
+  <div class="card bg-base-100 shadow">
+    <div class="card-body">
+      <h2 class="card-title">New project</h2>
+      <form hx-post="/projects" class="join w-full">
+        <input name="name" class="input join-item w-full" placeholder="e.g. Saturday party" required maxlength="100" autofocus>
+        <button class="btn btn-primary join-item">Create</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="card bg-base-100 shadow">
+    <div class="card-body">
+      <h2 class="card-title">Projects</h2>
+      {{if .Projects}}
+      <ul class="menu w-full p-0">
+        {{range .Projects}}
+        <li>
+          <a href="/p/{{.ID}}" class="flex justify-between">
+            <span class="font-medium">{{.Name}}</span>
+            <span class="text-xs opacity-60">{{len .Queue}} song{{if ne (len .Queue) 1}}s{{end}} · /p/{{.ID}}</span>
+          </a>
+        </li>
+        {{end}}
+      </ul>
+      {{else}}
+      <p class="opacity-60">No projects yet. Create one above.</p>
+      {{end}}
+    </div>
+  </div>
+</main>
+{{template "foot"}}

@@ -1,0 +1,75 @@
+{{define "edit"}}
+{{$end := .Project.EffectiveEnd .Entry}}
+<dialog id="edit-dialog" class="modal">
+  <div class="modal-box max-w-2xl">
+    <form method="dialog"><button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2" title="Close">✕</button></form>
+    <h3 class="text-lg font-bold mb-1">Edit song</h3>
+    <p class="text-xs opacity-60 mb-4">File: {{.File.OrigName}} · {{fmtTime .File.Duration}}</p>
+
+    <form class="space-y-4 song-editor"
+          hx-put="/p/{{.Project.ID}}/entries/{{.Entry.ID}}" hx-target="#queue" hx-swap="outerHTML"
+          hx-on::after-request="if (event.detail.successful) this.closest('dialog').close()"
+          data-entry-id="{{.Entry.ID}}"
+          data-src="/p/{{.Project.ID}}/files/{{.Entry.FileID}}"
+          data-duration="{{num .File.Duration}}">
+      <label class="form-control w-full block">
+        <span class="label-text text-sm">Display name</span>
+        <input name="name" value="{{.Entry.Name}}" class="input w-full" required maxlength="200">
+      </label>
+
+      <div>
+        <div class="flex justify-between text-sm mb-1">
+          <span>Start / end</span>
+          <span class="opacity-60 tabular-nums">plays <span class="trim-length"></span></span>
+        </div>
+        <div class="trim relative h-14 rounded-box bg-base-200 touch-none">
+          <svg class="trim-envelope absolute inset-0 w-full h-full" viewBox="0 0 1000 100" preserveAspectRatio="none">
+            <polygon points=""></polygon>
+          </svg>
+          <div class="trim-shade trim-shade-left absolute inset-y-0 left-0 rounded-l-box"></div>
+          <div class="trim-shade trim-shade-right absolute inset-y-0 right-0 rounded-r-box"></div>
+          <div class="trim-playhead absolute inset-y-0 hidden"></div>
+          <div class="trim-handle absolute inset-y-0 -ml-2 w-4 cursor-ew-resize" data-handle="start" title="Drag to set start">
+            <div class="mx-auto h-full w-1.5 rounded bg-primary"></div>
+          </div>
+          <div class="trim-handle absolute inset-y-0 -ml-2 w-4 cursor-ew-resize" data-handle="end" title="Drag to set end">
+            <div class="mx-auto h-full w-1.5 rounded bg-primary"></div>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3 mt-2">
+          <label class="text-sm">Start (s)
+            <input type="number" name="start" step="any" min="0" value="{{round1 .Entry.Start}}" class="input input-sm w-full tabular-nums">
+            <span class="text-xs opacity-60 start-label"></span>
+          </label>
+          <label class="text-sm">End (s)
+            <input type="number" name="end" step="any" min="0" value="{{round1 $end}}" class="input input-sm w-full tabular-nums">
+            <span class="text-xs opacity-60 end-label"></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="grid sm:grid-cols-3 gap-4">
+        <label class="text-sm">Ease in: <b class="tabular-nums" data-out="easeIn"></b>s
+          <input type="range" name="easeIn" min="0" max="30" step="0.5" value="{{num .Entry.EaseIn}}" class="range range-sm range-primary mt-1">
+        </label>
+        <label class="text-sm">Ease out: <b class="tabular-nums" data-out="easeOut"></b>s
+          <input type="range" name="easeOut" min="0" max="30" step="0.5" value="{{num .Entry.EaseOut}}" class="range range-sm range-primary mt-1">
+        </label>
+        <label class="text-sm">Volume: <b class="tabular-nums" data-out="volume"></b>%
+          <input type="range" name="volume" min="0" max="200" step="5" value="{{.Entry.Volume}}" class="range range-sm range-primary mt-1">
+        </label>
+      </div>
+
+      <div class="flex flex-wrap gap-2 items-center">
+        <button type="button" class="btn btn-sm" data-preview="start">▶ Preview start</button>
+        <button type="button" class="btn btn-sm" data-preview="end">▶ Preview ending</button>
+        <button type="button" class="btn btn-sm btn-ghost" data-preview="stop">■ Stop</button>
+        <div class="flex-1"></div>
+        <button type="button" class="btn btn-ghost" onclick="this.closest('dialog').close()">Cancel</button>
+        <button class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </div>
+  <form method="dialog" class="modal-backdrop"><button>close</button></form>
+</dialog>
+{{end}}

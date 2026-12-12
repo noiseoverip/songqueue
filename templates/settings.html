@@ -1,0 +1,23 @@
+{{define "settings"}}
+<form id="settings" class="card bg-base-100 shadow"
+      hx-put="/p/{{.ID}}/settings" hx-trigger="change" hx-swap="outerHTML">
+  <div class="card-body gap-3">
+    <div class="flex items-center gap-2">
+      <input name="name" value="{{.Name}}" maxlength="100" required
+             class="input input-ghost text-2xl font-bold px-1 flex-1 min-w-0" title="Project name (click to rename)">
+      <div class="dropdown dropdown-end">
+        <div tabindex="0" role="button" class="btn btn-ghost btn-sm btn-square" title="Project menu">⋮</div>
+        <ul tabindex="0" class="dropdown-content menu bg-base-100 rounded-box z-20 w-52 p-2 shadow">
+          <li><button type="button" data-action="copy-link">Copy project link</button></li>
+          <li><button type="button" class="text-error" hx-delete="/p/{{.ID}}"
+                      hx-confirm="Delete project “{{.Name}}” and all its songs? This cannot be undone.">Delete project</button></li>
+        </ul>
+      </div>
+    </div>
+    <label class="label cursor-pointer w-fit gap-3">
+      <input type="checkbox" name="autoPlay" class="toggle toggle-primary" {{if .AutoPlay}}checked{{end}}>
+      <span>Auto play next song</span>
+    </label>
+  </div>
+</form>
+{{end}}

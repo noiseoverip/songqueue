@@ -1,0 +1,25 @@
+.queue-item .icon-playing,
+.queue-item .cached-badge { display: none; }
+.queue-item.is-cached .cached-badge { display: inline-flex; }
+.queue-item.playing { background: color-mix(in oklab, var(--color-primary) 12%, transparent); }
+.queue-item.playing .icon-idle { display: none; }
+.queue-item.playing .icon-playing { display: inline-flex; }
+.queue-item.playing .item-progress { display: block; }
+.queue-item.sortable-ghost { opacity: .4; }
+
+/* animated equalizer shown on the playing song */
+.eq { gap: 2px; height: 14px; align-items: flex-end; }
+.eq i { display: block; width: 3px; background: var(--color-primary); animation: eq 0.9s ease-in-out infinite; }
+.eq i:nth-child(2) { animation-delay: -0.3s; }
+.eq i:nth-child(3) { animation-delay: -0.6s; }
+@keyframes eq { 0%, 100% { height: 3px; } 50% { height: 14px; } }
+
+.dropzone.dragover { border-color: var(--color-primary); background: color-mix(in oklab, var(--color-primary) 8%, transparent); }
+
+.alert { transition: opacity .4s; }
+.alert.fade { opacity: 0; }
+
+/* song editor trim bar */
+.trim-envelope polygon { fill: color-mix(in oklab, var(--color-primary) 25%, transparent); stroke: var(--color-primary); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.trim-shade { background: color-mix(in oklab, var(--color-base-content) 18%, transparent); pointer-events: none; }
+.trim-playhead { width: 2px; background: var(--color-error); pointer-events: none; }

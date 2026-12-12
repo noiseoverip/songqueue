@@ -1,0 +1,63 @@
+{{define "queue"}}
+{{$p := .Project}}
+<form id="queue" class="card bg-base-100 shadow"
+      hx-post="/p/{{$p.ID}}/reorder" hx-trigger="reorder" hx-swap="outerHTML">
+  <div class="card-body p-2 sm:p-4">
+    <div class="flex items-center justify-between px-2">
+      <h2 class="card-title">Queue</h2>
+      <span class="text-xs opacity-60">{{len $p.Queue}} song{{if ne (len $p.Queue) 1}}s{{end}}</span>
+    </div>
+    {{if $p.Queue}}
+    <ul class="queue-list flex flex-col gap-1">
+      {{range $i, $e := $p.Queue}}
+      {{$f := $p.File $e}}
+      {{$end := $p.EffectiveEnd $e}}
+      <li class="queue-item group flex items-center gap-2 rounded-box px-2 py-2 hover:bg-base-200 cursor-pointer select-none"
+          data-entry-id="{{$e.ID}}"
+          data-name="{{$e.Name}}"
+          data-src="/p/{{$p.ID}}/files/{{$e.FileID}}"
+          data-start="{{num $e.Start}}"
+          data-end="{{num $end}}"
+          data-ease-in="{{num $e.EaseIn}}"
+          data-ease-out="{{num $e.EaseOut}}"
+          data-volume="{{$e.Volume}}"
+          title="Click to play / stop">
+        <input type="hidden" name="order" value="{{$e.ID}}">
+        <span class="drag-handle no-play cursor-grab opacity-40 hover:opacity-100 px-1 text-lg" title="Drag to reorder">⠿</span>
+        <span class="w-6 text-right tabular-nums opacity-50 text-sm item-index">{{add $i 1}}</span>
+        <span class="play-icon w-6 text-center">
+          <span class="icon-idle opacity-40 group-hover:opacity-100">▶</span>
+          <span class="icon-playing eq"><i></i><i></i><i></i></span>
+        </span>
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="truncate font-medium">{{$e.Name}}</span>
+            <span class="cached-badge badge badge-ghost badge-xs" title="Cached on this device">offline</span>
+          </div>
+          <div class="text-xs opacity-60 tabular-nums flex flex-wrap gap-x-2">
+            <span>{{fmtTime $e.Start}} → {{fmtTime $end}}</span>
+            {{if gt $e.EaseIn 0.0}}<span title="Ease in">◢ {{num $e.EaseIn}}s</span>{{end}}
+            {{if gt $e.EaseOut 0.0}}<span title="Ease out">◣ {{num $e.EaseOut}}s</span>{{end}}
+            {{if ne $e.Volume 100}}<span title="Volume">🔊 {{$e.Volume}}%</span>{{end}}
+          </div>
+          <progress class="item-progress progress progress-primary h-1 w-full hidden" value="0" max="1"></progress>
+        </div>
+        <div class="dropdown dropdown-end no-play">
+          <div tabindex="0" role="button" class="btn btn-ghost btn-sm btn-square menu-button" title="Song menu">⋮</div>
+          <ul tabindex="0" class="dropdown-content menu bg-base-100 rounded-box z-20 w-48 p-2 shadow">
+            <li><button type="button" hx-get="/p/{{$p.ID}}/entries/{{$e.ID}}/edit" hx-target="#modal">Edit / rename…</button></li>
+            <li><button type="button" hx-post="/p/{{$p.ID}}/entries/{{$e.ID}}/duplicate" hx-target="#queue" hx-swap="outerHTML">Duplicate</button></li>
+            <li><button type="button" class="text-error" hx-delete="/p/{{$p.ID}}/entries/{{$e.ID}}" hx-target="#queue" hx-swap="outerHTML"
+                        hx-confirm="Remove “{{$e.Name}}” from the queue?">Delete</button></li>
+          </ul>
+        </div>
+      </li>
+      {{end}}
+    </ul>
+    {{else}}
+    <p class="opacity-60 px-2 py-6 text-center">The queue is empty. Upload some mp3 files above.</p>
+    {{end}}
+  </div>
+</form>
+{{if or .Flash .FlashOK}}{{template "flash" .}}{{end}}
+{{end}}
