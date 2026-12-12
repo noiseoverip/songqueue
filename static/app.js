@@ -498,14 +498,81 @@
   // -------------------------------------------------------------------------
   // Wiring
 
+  // Uploads go one file per request: Cloud Run caps a request at 32 MB, so
+  // sending a whole batch in one request would fail for a handful of songs.
+  function uploadOne(url, file, onProgress) {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', url);
+      xhr.setRequestHeader('HX-Request', 'true');
+      xhr.upload.addEventListener('progress', (e) => { if (e.lengthComputable) onProgress(e.loaded); });
+      xhr.addEventListener('load', () => {
+        if (xhr.status >= 200 && xhr.status < 300) resolve(xhr.responseText);
+        else reject(new Error((xhr.responseText || `HTTP ${xhr.status}`).trim()));
+      });
+      xhr.addEventListener('error', () => reject(new Error('network error')));
+      const fd = new FormData();
+      fd.append('files', file, file.name);
+      xhr.send(fd);
+    });
+  }
+
   function initUpload() {
     const form = $('#upload');
     if (!form) return;
     const input = $('input[type=file]', form);
     const zone = $('.dropzone', form);
     const progress = $('progress', form);
+    const status = $('.upload-status', form);
+    const maxBytes = +form.dataset.maxBytes || 0;
+    let busy = false;
+    const pending = [];
 
-    input.addEventListener('change', () => { if (input.files.length) htmx.trigger(form, 'submit'); });
+    async function run() {
+      if (busy) return;
+      busy = true;
+      progress.classList.remove('hidden');
+      status.classList.remove('hidden');
+      try {
+        while (pending.length) {
+          const batch = pending.splice(0);
+          const total = batch.reduce((n, f) => n + f.size, 0) || 1;
+          let done = 0;
+          for (const [i, file] of batch.entries()) {
+            status.textContent = `Uploading ${i + 1} of ${batch.length}: ${file.name}`;
+            progress.value = (done / total) * 100;
+            if (maxBytes && file.size > maxBytes - 64 * 1024) {
+              toast(`${file.name}: too large (max ${Math.floor(maxBytes / 1048576)} MB)`, 'error');
+            } else {
+              try {
+                const html = await uploadOne(form.dataset.url, file, (loaded) => {
+                  progress.value = ((done + loaded) / total) * 100;
+                });
+                htmx.swap('#queue', html, { swapStyle: 'outerHTML' });
+              } catch (e) {
+                toast(`${file.name}: ${e.message}`, 'error');
+              }
+            }
+            done += file.size;
+          }
+        }
+      } finally {
+        busy = false;
+        progress.classList.add('hidden');
+        status.classList.add('hidden');
+      }
+    }
+
+    const enqueue = (files) => {
+      pending.push(...files);
+      run();
+    };
+
+    form.addEventListener('submit', (e) => e.preventDefault());
+    input.addEventListener('change', () => {
+      if (input.files.length) enqueue([...input.files]);
+      input.value = '';
+    });
     ['dragenter', 'dragover'].forEach((ev) => zone.addEventListener(ev, (e) => {
       e.preventDefault();
       zone.classList.add('dragover');
@@ -513,21 +580,7 @@
     ['dragleave', 'drop'].forEach((ev) => zone.addEventListener(ev, () => zone.classList.remove('dragover')));
     zone.addEventListener('drop', (e) => {
       e.preventDefault();
-      if (!e.dataTransfer.files.length) return;
-      input.files = e.dataTransfer.files;
-      htmx.trigger(form, 'submit');
-    });
-
-    form.addEventListener('htmx:beforeRequest', () => {
-      progress.value = 0;
-      progress.classList.remove('hidden');
-    });
-    form.addEventListener('htmx:xhr:progress', (e) => {
-      if (e.detail.lengthComputable) progress.value = (e.detail.loaded / e.detail.total) * 100;
-    });
-    form.addEventListener('htmx:afterRequest', () => {
-      progress.classList.add('hidden');
-      form.reset();
+      if (e.dataTransfer.files.length) enqueue([...e.dataTransfer.files]);
     });
   }
 

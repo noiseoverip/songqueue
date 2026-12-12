@@ -3,12 +3,12 @@
   {{template "settings" .Project}}
 
   <form id="upload" class="card bg-base-100 shadow"
-        hx-post="/p/{{.Project.ID}}/upload" hx-encoding="multipart/form-data"
-        hx-target="#queue" hx-swap="outerHTML">
+        data-url="/p/{{.Project.ID}}/upload" data-max-bytes="{{.MaxBytes}}">
     <label class="card-body items-center text-center cursor-pointer border-2 border-dashed border-base-300 rounded-box m-2 py-6 dropzone">
       <span class="font-medium">Drop mp3 files here or click to choose</span>
       <span class="text-xs opacity-60">Only .mp3 files are accepted</span>
       <input type="file" name="files" accept=".mp3,audio/mpeg" multiple class="hidden">
+      <span class="upload-status text-xs opacity-70 hidden"></span>
       <progress class="progress progress-primary w-full hidden" value="0" max="100"></progress>
     </label>
   </form>

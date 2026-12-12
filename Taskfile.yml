@@ -8,8 +8,14 @@ dotenv: ['.env']
 vars:
   BIN: bin/songqueue
   IMAGE: songqueue
-  SERVICE: songqueue
-  REGION: '{{.REGION | default "europe-west1"}}'
+  # Google Cloud deployment (override any of these on the command line,
+  # e.g. `task deploy REGION=europe-north1`).
+  PROJECT: '{{.PROJECT | default "mysideprojects-171700"}}'
+  REGION: '{{.REGION | default "us-east4"}}'
+  SERVICE: '{{.SERVICE | default "songqueue"}}'
+  BUCKET: '{{.BUCKET | default "mysideprojects-171700-songqueue"}}'
+  RUN_SA: 'songqueue-run@{{.PROJECT}}.iam.gserviceaccount.com'
+  AUTH_SECRET: songqueue-auth-users
 
 tasks:
   default:
@@ -102,16 +108,35 @@ tasks:
       - docker run --rm -p ${PORT:-8080}:8080 --env-file .env -e PORT=8080 {{.IMAGE}}
 
   deploy:
-    desc: Deploy to Cloud Run (needs GCS_BUCKET and AUTH_USERS; REGION=... to override)
-    preconditions:
-      - sh: test -n "$GCS_BUCKET"
-        msg: GCS_BUCKET must be set (in .env or the environment)
-      - sh: test -n "$AUTH_USERS"
-        msg: AUTH_USERS must be set (in .env or the environment)
-    prompt: Deploy {{.SERVICE}} to Cloud Run in {{.REGION}}?
+    desc: Build from source and deploy to Cloud Run (uses the bucket, service account and secret set up for it)
+    prompt: Deploy {{.SERVICE}} to Cloud Run in {{.PROJECT}} / {{.REGION}}?
     cmds:
-      # ^@^ switches gcloud's list delimiter so commas in AUTH_USERS survive.
       - >-
-        gcloud run deploy {{.SERVICE}} --source . --region {{.REGION}}
-        --max-instances 1 --allow-unauthenticated
-        --set-env-vars "^@^GCS_BUCKET=$GCS_BUCKET@GCS_PREFIX=$GCS_PREFIX@AUTH_USERS=$AUTH_USERS@MAX_UPLOAD_MB=${MAX_UPLOAD_MB:-30}"
+        gcloud run deploy {{.SERVICE}} --source=. --region={{.REGION}} --project={{.PROJECT}}
+        --service-account={{.RUN_SA}}
+        --max-instances=1 --allow-unauthenticated
+        --set-env-vars=GCS_BUCKET={{.BUCKET}},MAX_UPLOAD_MB=30
+        --set-secrets=AUTH_USERS={{.AUTH_SECRET}}:latest
+        --quiet
+
+  auth:set:
+    desc: Change the app's logins (USER:PASSWORD,...) in Secret Manager and roll out a new revision
+    prompt: Replace the logins for {{.SERVICE}}?
+    cmds:
+      - |
+        printf 'New AUTH_USERS (USER:PASSWORD,USER:PASSWORD): '
+        stty -echo; IFS= read -r users; stty echo; echo
+        [ -n "$users" ] || { echo "nothing entered"; exit 1; }
+        printf '%s' "$users" | gcloud secrets versions add {{.AUTH_SECRET}} --data-file=- --project={{.PROJECT}} --quiet
+        # a new revision picks up the :latest secret version
+        gcloud run services update {{.SERVICE}} --region={{.REGION}} --project={{.PROJECT}} --update-secrets=AUTH_USERS={{.AUTH_SECRET}}:latest --quiet
+
+  logs:
+    desc: Show the latest Cloud Run logs
+    cmds:
+      - gcloud run services logs read {{.SERVICE}} --region={{.REGION}} --project={{.PROJECT}} --limit={{.LIMIT | default "50"}}
+
+  url:
+    desc: Print the deployed service URL
+    cmds:
+      - gcloud run services describe {{.SERVICE}} --region={{.REGION}} --project={{.PROJECT}} --format="value(status.url)"

@@ -87,9 +87,10 @@ func (a *App) fail(w http.ResponseWriter, err error) {
 }
 
 type queueView struct {
-	Project *Project
-	Flash   []string
-	FlashOK []string
+	Project  *Project
+	Flash    []string
+	FlashOK  []string
+	MaxBytes int64 // upload size limit per request (one file)
 }
 
 func (a *App) renderQueue(w http.ResponseWriter, p *Project, flashOK, flash []string) {
@@ -134,7 +135,7 @@ func (a *App) showProject(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, err)
 		return
 	}
-	a.render(w, "project.html", queueView{Project: p})
+	a.render(w, "project.html", queueView{Project: p, MaxBytes: a.maxUpload})
 }
 
 func (a *App) updateSettings(w http.ResponseWriter, r *http.Request) {

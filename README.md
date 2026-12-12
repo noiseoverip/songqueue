@@ -74,17 +74,35 @@ set -a; . ./.env; set +a; go run .
 
 ## Deploy (Cloud Run)
 
-`task deploy` runs roughly:
+Live setup (project `mysideprojects-171700`, region `us-east4`):
+
+| Piece            | Name                                                              |
+|------------------|-------------------------------------------------------------------|
+| Cloud Run service | `songqueue` (max 1 instance, public URL, app does basic auth)    |
+| Bucket           | `gs://mysideprojects-171700-songqueue` (private, uniform access)  |
+| Service account  | `songqueue-run@mysideprojects-171700.iam.gserviceaccount.com`, with `roles/storage.objectUser` on the bucket only |
+| Secret           | `songqueue-auth-users` → `AUTH_USERS` (the SA has `secretAccessor` on it) |
 
 ```bash
-gcloud run deploy songqueue --source . --region europe-west1 \
-  --max-instances 1 --allow-unauthenticated \
-  --set-env-vars "^@^GCS_BUCKET=my-bucket@AUTH_USERS=alice:secret,bob:secret2"
+task deploy      # build from source and roll out
+task auth:set    # change logins (prompts, hidden input), then rolls out a new revision
+task logs        # latest logs
+task url         # service URL
 ```
 
-`--allow-unauthenticated` only opens it to Cloud Run's front door; the app itself still
-requires basic auth. Prefer a Secret Manager secret for `AUTH_USERS`.
-Cloud Run limits request bodies to 32 MiB, so `task deploy` defaults `MAX_UPLOAD_MB` to 30.
+`task deploy` runs:
+
+```bash
+gcloud run deploy songqueue --source=. --region=us-east4 --project=mysideprojects-171700 \
+  --service-account=songqueue-run@mysideprojects-171700.iam.gserviceaccount.com \
+  --max-instances=1 --allow-unauthenticated \
+  --set-env-vars=GCS_BUCKET=mysideprojects-171700-songqueue,MAX_UPLOAD_MB=30 \
+  --set-secrets=AUTH_USERS=songqueue-auth-users:latest
+```
+
+`--allow-unauthenticated` only opens Cloud Run's front door; the app itself requires
+basic auth. Cloud Run limits a request to 32 MiB, so the page uploads one file per
+request and each mp3 can be up to 30 MB.
 
 ## Notes / limitations
 
