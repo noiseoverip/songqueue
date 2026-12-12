@@ -177,6 +177,9 @@
       a.addEventListener('playing', () => this.schedule());
       a.addEventListener('waiting', () => this.hold());
       a.addEventListener('timeupdate', () => this.checkEnd());
+      // a jump in position invalidates the scheduled gain envelope
+      a.addEventListener('seeking', () => this.hold());
+      a.addEventListener('seeked', () => { if (!a.paused) this.schedule(); });
       a.addEventListener('ended', () => this.finish());
     },
 
@@ -329,6 +332,14 @@
       }
     },
 
+    // jump to song position t (seconds), kept inside the trimmed range
+    seek(t) {
+      if (!this.cur || this.audio.readyState < 1) return;
+      const c = this.cur.cfg;
+      if (!(c.end < Number.MAX_VALUE)) return;
+      this.audio.currentTime = clamp(t, c.start, c.end);
+    },
+
     next() {
       const cur = this.cur;
       if (!cur || cur.preview) return;
@@ -377,8 +388,9 @@
       return;
     }
     const c = cur.cfg;
-    const pos = Player.audio.currentTime;
     const len = c.end - c.start;
+    // while dragging a progress bar show where the song will jump to
+    const pos = seekDrag ? c.start + seekDrag.frac * len : Player.audio.currentTime;
     const frac = len > 0 && len < Number.MAX_VALUE ? clamp((pos - c.start) / len, 0, 1) : 0;
     $$('.queue-item.playing .item-progress').forEach((p) => { p.value = frac; });
     const bar = $('#now-playing');
@@ -396,6 +408,41 @@
     });
     requestAnimationFrame(tick);
   }
+
+  // -------------------------------------------------------------------------
+  // Seeking: click or drag on a progress bar of the playing song. The bar
+  // follows the pointer while dragging; the song jumps there on release.
+
+  let seekDrag = null; // { bar, pointerId, frac, token }
+  const seekFrac = (bar, clientX) => {
+    const r = $('progress', bar).getBoundingClientRect();
+    return r.width ? clamp((clientX - r.left) / r.width, 0, 1) : 0;
+  };
+
+  document.addEventListener('pointerdown', (e) => {
+    const bar = e.target.closest('.seek');
+    if (!bar || e.button !== 0 || seekDrag) return;
+    const cur = Player.cur;
+    if (!cur || !(cur.cfg.end < Number.MAX_VALUE)) return;
+    e.preventDefault();
+    bar.setPointerCapture(e.pointerId);
+    bar.classList.add('seeking');
+    seekDrag = { bar, pointerId: e.pointerId, frac: seekFrac(bar, e.clientX), token: Player.token };
+  });
+  document.addEventListener('pointermove', (e) => {
+    if (seekDrag && e.pointerId === seekDrag.pointerId) seekDrag.frac = seekFrac(seekDrag.bar, e.clientX);
+  });
+  const endSeek = (e, apply) => {
+    if (!seekDrag || e.pointerId !== seekDrag.pointerId) return;
+    const { bar, frac, token } = seekDrag;
+    seekDrag = null;
+    bar.classList.remove('seeking');
+    const cur = Player.cur;
+    // ignore the release if another song started (or this one ended) meanwhile
+    if (apply && cur && token === Player.token) Player.seek(cur.cfg.start + frac * (cur.cfg.end - cur.cfg.start));
+  };
+  document.addEventListener('pointerup', (e) => endSeek(e, true));
+  document.addEventListener('pointercancel', (e) => endSeek(e, false));
 
   // -------------------------------------------------------------------------
   // Song editor (dialog)

@@ -11,7 +11,8 @@ Go + htmx + daisyUI (Tailwind) + a bit of plain JavaScript. See [requirements.md
 - **Upload** mp3 files (drop or pick, several at once). Files are validated server side
   (MPEG audio frames must be present) and stored in Google Cloud Storage.
 - **Queue** – drag the `⠿` handle to reorder. Click a song to start/stop it; the playing
-  song shows an equalizer and progress, and a bar at the bottom has Stop / Next.
+  song shows an equalizer and progress, and a bar at the bottom has Stop / Next. Click or
+  drag either progress bar to jump forward or back within the song's trimmed range.
 - **Song menu** (`⋮` or right click): *Edit / rename…*, *Duplicate* (a new queue entry that
   references the same mp3 – nothing is copied), *Delete* (the mp3 is removed once no entry
   references it).

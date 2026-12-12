@@ -40,7 +40,7 @@
             {{if gt $e.EaseOut 0.0}}<span title="Ease out">◣ {{num $e.EaseOut}}s</span>{{end}}
             {{if ne $e.Volume 100}}<span title="Volume">🔊 {{$e.Volume}}%</span>{{end}}
           </div>
-          <progress class="item-progress progress progress-primary h-1 w-full hidden" value="0" max="1"></progress>
+          <div class="item-seek seek no-play" title="Drag to seek"><progress class="item-progress progress progress-primary h-1 w-full" value="0" max="1"></progress></div>
         </div>
         <div class="dropdown dropdown-end no-play">
           <div tabindex="0" role="button" class="btn btn-ghost btn-sm btn-square menu-button" title="Song menu">⋮</div>

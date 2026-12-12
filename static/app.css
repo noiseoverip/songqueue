@@ -4,8 +4,15 @@
 .queue-item.playing { background: color-mix(in oklab, var(--color-primary) 12%, transparent); }
 .queue-item.playing .icon-idle { display: none; }
 .queue-item.playing .icon-playing { display: inline-flex; }
-.queue-item.playing .item-progress { display: block; }
+.queue-item .item-seek { display: none; }
+.queue-item.playing .item-seek { display: block; }
 .queue-item.sortable-ghost { opacity: .4; }
+
+/* progress bars of the playing song: click or drag to seek. The padding
+   gives the thin bar a taller hit area without moving the layout. */
+.seek { cursor: pointer; touch-action: none; padding-block: 6px; margin-block: -6px; }
+.seek progress { display: block; pointer-events: none; transition: transform .1s; }
+.seek:hover progress, .seek.seeking progress { transform: scaleY(1.75); }
 
 /* animated equalizer shown on the playing song */
 .eq { gap: 2px; height: 14px; align-items: flex-end; }
