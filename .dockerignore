@@ -1,0 +1,8 @@
+.git
+.idea
+.task
+.claude
+bin
+data
+.env
+.DS_Store

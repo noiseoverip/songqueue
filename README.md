@@ -48,30 +48,43 @@ projects/<id>/project.json        queue, settings, file metadata
 projects/<id>/files/<fileId>.mp3  uploaded songs
 ```
 
-## Run locally
+## Common tasks
+
+Uses [Task](https://taskfile.dev) (`brew install go-task`). Settings are read from `.env`
+(`cp .env.example .env`); variables exported in your shell take precedence.
+
+| Command             | What it does                                                         |
+|---------------------|----------------------------------------------------------------------|
+| `task run`          | Build and start a local instance (demo user from `.env.example` if no `.env`) |
+| `task dev`          | Same, via `go run .`                                                 |
+| `task build`        | Build `bin/songqueue` (skipped when nothing changed)                 |
+| `task test` / `vet` / `fmt` / `tidy` | The usual Go tooling                                |
+| `task check`        | gofmt check + vet + tests                                            |
+| `task docker:run`   | Build the image and run it with `.env`                               |
+| `task deploy`       | Deploy to Cloud Run (`REGION=... task deploy` to change region; asks first) |
+| `task clean` / `clean:data` | Remove `bin/` / the local data directory (asks first)       |
+
+Then open http://localhost:8080 and log in with one of the `AUTH_USERS`.
+
+Without Task:
 
 ```bash
-cp .env.example .env   # then edit the users / bucket
 set -a; . ./.env; set +a; go run .
-```
-
-Open http://localhost:8080 and log in with one of the `AUTH_USERS`.
-
-```bash
-go test ./...
 ```
 
 ## Deploy (Cloud Run)
 
+`task deploy` runs roughly:
+
 ```bash
 gcloud run deploy songqueue --source . --region europe-west1 \
   --max-instances 1 --allow-unauthenticated \
-  --set-env-vars GCS_BUCKET=my-bucket,AUTH_USERS='alice:secret,bob:secret2'
+  --set-env-vars "^@^GCS_BUCKET=my-bucket@AUTH_USERS=alice:secret,bob:secret2"
 ```
 
 `--allow-unauthenticated` only opens it to Cloud Run's front door; the app itself still
 requires basic auth. Prefer a Secret Manager secret for `AUTH_USERS`.
-Cloud Run limits request bodies to 32 MiB, so keep uploads (per request) below that there.
+Cloud Run limits request bodies to 32 MiB, so `task deploy` defaults `MAX_UPLOAD_MB` to 30.
 
 ## Notes / limitations
 

@@ -3,3 +3,5 @@ data/
 /songqueue
 .idea/
 .DS_Store
+bin/
+.task/

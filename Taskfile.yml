@@ -1,0 +1,117 @@
+# https://taskfile.dev  —  run `task` to list tasks
+version: '3'
+
+# Settings come from .env (copy .env.example and edit it). Values already
+# exported in the shell win over the file.
+dotenv: ['.env']
+
+vars:
+  BIN: bin/songqueue
+  IMAGE: songqueue
+  SERVICE: songqueue
+  REGION: '{{.REGION | default "europe-west1"}}'
+
+tasks:
+  default:
+    desc: List available tasks
+    cmds:
+      - task --list
+    silent: true
+
+  build:
+    desc: Build the server binary into bin/
+    sources: ['**/*.go', 'go.mod', 'go.sum', 'templates/**', 'static/**']
+    generates: ['{{.BIN}}']
+    cmds:
+      - go build -trimpath -o {{.BIN}} .
+
+  run:
+    desc: Build and run a local instance (uses .env, or the demo user from .env.example)
+    deps: [build]
+    silent: true
+    cmds:
+      - |
+        if [ -z "$AUTH_USERS" ]; then
+          echo "AUTH_USERS not set (no .env?) - using the demo user from .env.example"
+          export AUTH_USERS="$(sed -n 's/^AUTH_USERS=//p' .env.example)"
+        fi
+        if [ -z "$GCS_BUCKET" ]; then echo "GCS_BUCKET not set - storing data in ${DATA_DIR:-./data}"; fi
+        echo "Open http://localhost:${PORT:-8080}"
+        exec ./{{.BIN}}
+
+  dev:
+    desc: Run a local instance with `go run` (no binary)
+    silent: true
+    cmds:
+      - |
+        if [ -z "$AUTH_USERS" ]; then
+          export AUTH_USERS="$(sed -n 's/^AUTH_USERS=//p' .env.example)"
+        fi
+        exec go run .
+
+  test:
+    desc: Run the tests
+    cmds:
+      - go test ./...
+
+  vet:
+    desc: Run go vet
+    cmds:
+      - go vet ./...
+
+  fmt:
+    desc: Format Go code
+    cmds:
+      - gofmt -w .
+
+  tidy:
+    desc: Tidy go.mod / go.sum
+    cmds:
+      - go mod tidy
+
+  check:
+    desc: Check formatting, vet and test (CI style)
+    cmds:
+      - test -z "$(gofmt -l .)" || (echo "Not gofmt'ed:"; gofmt -l .; exit 1)
+      - task: vet
+      - task: test
+
+  clean:
+    desc: Remove build output
+    cmds:
+      - rm -rf bin
+
+  clean:data:
+    desc: Delete the local development data directory
+    prompt: Delete all local projects and songs in the local data directory (DATA_DIR, default ./data)?
+    cmds:
+      - rm -rf "${DATA_DIR:-./data}"
+
+  docker:build:
+    desc: Build the container image
+    cmds:
+      - docker build -t {{.IMAGE}} .
+
+  docker:run:
+    desc: Run the container image locally (needs .env with AUTH_USERS)
+    deps: ['docker:build']
+    preconditions:
+      - sh: test -f .env
+        msg: Create .env first (cp .env.example .env)
+    cmds:
+      - docker run --rm -p ${PORT:-8080}:8080 --env-file .env -e PORT=8080 {{.IMAGE}}
+
+  deploy:
+    desc: Deploy to Cloud Run (needs GCS_BUCKET and AUTH_USERS; REGION=... to override)
+    preconditions:
+      - sh: test -n "$GCS_BUCKET"
+        msg: GCS_BUCKET must be set (in .env or the environment)
+      - sh: test -n "$AUTH_USERS"
+        msg: AUTH_USERS must be set (in .env or the environment)
+    prompt: Deploy {{.SERVICE}} to Cloud Run in {{.REGION}}?
+    cmds:
+      # ^@^ switches gcloud's list delimiter so commas in AUTH_USERS survive.
+      - >-
+        gcloud run deploy {{.SERVICE}} --source . --region {{.REGION}}
+        --max-instances 1 --allow-unauthenticated
+        --set-env-vars "^@^GCS_BUCKET=$GCS_BUCKET@GCS_PREFIX=$GCS_PREFIX@AUTH_USERS=$AUTH_USERS@MAX_UPLOAD_MB=${MAX_UPLOAD_MB:-30}"
