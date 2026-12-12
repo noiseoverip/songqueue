@@ -1,6 +1,6 @@
 {{define "settings"}}
 <form id="settings" class="card bg-base-100 shadow"
-      hx-put="/p/{{.ID}}/settings" hx-trigger="change" hx-swap="outerHTML">
+      hx-put="/p/{{.ID}}/settings" hx-trigger="change" hx-swap="outerHTML" hx-disinherit="*">
   <div class="card-body gap-3">
     <div class="flex items-center gap-2">
       <input name="name" value="{{.Name}}" maxlength="100" required

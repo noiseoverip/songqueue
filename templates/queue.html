@@ -1,7 +1,7 @@
 {{define "queue"}}
 {{$p := .Project}}
 <form id="queue" class="card bg-base-100 shadow"
-      hx-post="/p/{{$p.ID}}/reorder" hx-trigger="reorder" hx-swap="outerHTML">
+      hx-post="/p/{{$p.ID}}/reorder" hx-trigger="reorder" hx-swap="outerHTML" hx-disinherit="*">
   <div class="card-body p-2 sm:p-4">
     <div class="flex items-center justify-between px-2">
       <h2 class="card-title">Queue</h2>
@@ -45,7 +45,7 @@
         <div class="dropdown dropdown-end no-play">
           <div tabindex="0" role="button" class="btn btn-ghost btn-sm btn-square menu-button" title="Song menu">⋮</div>
           <ul tabindex="0" class="dropdown-content menu bg-base-100 rounded-box z-20 w-48 p-2 shadow">
-            <li><button type="button" hx-get="/p/{{$p.ID}}/entries/{{$e.ID}}/edit" hx-target="#modal">Edit / rename…</button></li>
+            <li><button type="button" hx-get="/p/{{$p.ID}}/entries/{{$e.ID}}/edit" hx-target="#modal" hx-swap="innerHTML">Edit / rename…</button></li>
             <li><button type="button" hx-post="/p/{{$p.ID}}/entries/{{$e.ID}}/duplicate" hx-target="#queue" hx-swap="outerHTML">Duplicate</button></li>
             <li><button type="button" class="text-error" hx-delete="/p/{{$p.ID}}/entries/{{$e.ID}}" hx-target="#queue" hx-swap="outerHTML"
                         hx-confirm="Remove “{{$e.Name}}” from the queue?">Delete</button></li>
