@@ -162,8 +162,16 @@
     };
   }
 
+  // iOS suspends Web Audio when the screen locks, silencing anything routed
+  // through it, while a plain <audio> element keeps playing. So on iPhone/iPad
+  // the element plays directly: trimming still works, but fades and volume
+  // are skipped (iOS ignores audio.volume).
+  const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
   const Player = {
     audio: new Audio(),
+    plain: IOS,
     ctx: null,
     gain: null,
     token: 0,
@@ -184,6 +192,7 @@
     },
 
     graph() {
+      if (this.plain) return;
       if (!this.ctx) {
         const AC = window.AudioContext || window.webkitAudioContext;
         this.ctx = new AC();
@@ -191,8 +200,17 @@
         this.gain = this.ctx.createGain();
         this.gain.gain.value = 0;
         source.connect(this.gain).connect(this.ctx.destination);
+        // iOS moves the context to 'interrupted'/'suspended' on screen lock,
+        // calls or app switches; bring it back as soon as it is allowed to run
+        this.ctx.addEventListener('statechange', () => this.wake());
       }
-      if (this.ctx.state === 'suspended') this.ctx.resume();
+      this.wake();
+    },
+
+    wake() {
+      if (this.ctx && this.ctx.state !== 'running' && this.ctx.state !== 'closed') {
+        this.ctx.resume().catch(() => {});
+      }
     },
 
     // gain at song position t (seconds)
@@ -265,18 +283,24 @@
 
     // (re)schedule the gain envelope from the current position to the end
     schedule() {
-      if (!this.cur || !this.ctx) return;
+      if (!this.cur) return;
       const c = this.cur.cfg;
       const pos = this.audio.currentTime;
       const remaining = c.end - pos;
-      const g = this.gain.gain;
-      const now = this.ctx.currentTime;
-      g.cancelScheduledValues(now);
+      if (this.ctx) {
+        const g = this.gain.gain;
+        const now = this.ctx.currentTime;
+        g.cancelScheduledValues(now);
+        if (remaining > 0.02) {
+          const n = clamp(Math.ceil(remaining * 20), 2, 40000);
+          const curve = new Float32Array(n);
+          for (let i = 0; i < n; i++) curve[i] = this.envelope(pos + (remaining * i) / (n - 1));
+          g.setValueCurveAtTime(curve, now, remaining);
+        }
+      } else {
+        this.audio.volume = clamp(c.volume, 0, 1); // no-op on iOS, harmless elsewhere
+      }
       if (remaining <= 0.02) { this.finish(); return; }
-      const n = clamp(Math.ceil(remaining * 20), 2, 40000);
-      const curve = new Float32Array(n);
-      for (let i = 0; i < n; i++) curve[i] = this.envelope(pos + (remaining * i) / (n - 1));
-      g.setValueCurveAtTime(curve, now, remaining);
       clearTimeout(this.endTimer);
       this.endTimer = setTimeout(() => this.checkEnd(true), remaining * 1000 + 30);
     },
@@ -691,10 +715,27 @@
   document.addEventListener('htmx:sendError', () => toast('Network error – is the server reachable?', 'error'));
 
   if ('mediaSession' in navigator) {
+    // lock-screen play: resume a song the OS paused (e.g. after a call)
+    navigator.mediaSession.setActionHandler('play', () => {
+      if (Player.cur && Player.audio.paused) {
+        Player.wake();
+        Player.audio.play().catch(() => {});
+      }
+    });
     navigator.mediaSession.setActionHandler('pause', () => Player.stop());
     navigator.mediaSession.setActionHandler('stop', () => Player.stop());
     navigator.mediaSession.setActionHandler('nexttrack', () => Player.next());
   }
+
+  // Tell iOS (Safari 16.4+) this page plays music, like a media app: keeps
+  // audio going with the screen locked and ignores the silent switch.
+  if (navigator.audioSession) {
+    try { navigator.audioSession.type = 'playback'; } catch (_) {}
+  }
+  const wakeAudio = () => { if (Player.cur) Player.wake(); };
+  document.addEventListener('visibilitychange', wakeAudio);
+  window.addEventListener('pageshow', wakeAudio);
+  window.addEventListener('focus', wakeAudio);
 
   Player.init();
   window.SongQueue = { Player, SongCache }; // handy for debugging
