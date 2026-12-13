@@ -1,12 +1,13 @@
 {{template "head" .Project.Name}}
-<main class="max-w-3xl mx-auto p-4 pb-32 space-y-4">
+<main class="max-w-3xl mx-auto px-0 pt-1 sm:px-4 sm:pt-4 pb-32 space-y-1 sm:space-y-4">
   {{template "settings" .Project}}
 
-  <form id="upload" class="card bg-base-100 shadow"
+  <form id="upload" class="card bg-base-100 rounded-none shadow-none sm:rounded-box sm:shadow"
         data-url="/p/{{.Project.ID}}/upload" data-max-bytes="{{.MaxBytes}}">
-    <label class="card-body items-center text-center cursor-pointer border-2 border-dashed border-base-300 rounded-box m-2 py-6 dropzone">
-      <span class="font-medium">Drop mp3 files here or click to choose</span>
-      <span class="text-xs opacity-60">Only .mp3 files are accepted</span>
+    <label class="card-body items-center text-center cursor-pointer border-2 border-dashed border-base-300 rounded-box m-1 p-2 sm:m-2 sm:p-6 dropzone">
+      <span class="font-medium sm:hidden">+ Add mp3 files</span>
+      <span class="font-medium hidden sm:inline">Drop mp3 files here or click to choose</span>
+      <span class="text-xs opacity-60 hidden sm:inline">Only .mp3 files are accepted</span>
       <input type="file" name="files" accept=".mp3,audio/mpeg" multiple class="hidden">
       <span class="upload-status text-xs opacity-70 hidden"></span>
       <progress class="progress progress-primary w-full hidden" value="0" max="100"></progress>
@@ -17,13 +18,13 @@
 </main>
 
 <div id="now-playing" class="fixed bottom-0 inset-x-0 bg-base-100 border-t border-base-300 shadow-lg hidden">
-  <div class="max-w-3xl mx-auto p-3 flex items-center gap-3">
+  <div class="max-w-3xl mx-auto p-2 sm:p-3 flex items-center gap-2 sm:gap-3">
     <button class="btn btn-circle btn-error btn-sm" data-action="stop" title="Stop">■</button>
     <button class="btn btn-circle btn-ghost btn-sm" data-action="next" title="Next">⏭</button>
     <div class="flex-1 min-w-0">
-      <div class="flex justify-between text-sm">
-        <span class="np-name truncate font-medium"></span>
-        <span class="np-time tabular-nums opacity-70"></span>
+      <div class="flex justify-between items-baseline gap-2 text-sm">
+        <span class="np-name truncate font-semibold text-base"></span>
+        <span class="np-time tabular-nums opacity-70 whitespace-nowrap text-xs sm:text-sm"></span>
       </div>
       <div class="seek" title="Drag to seek"><progress class="np-progress progress progress-primary w-full" value="0" max="1"></progress></div>
     </div>

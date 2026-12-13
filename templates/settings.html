@@ -1,10 +1,10 @@
 {{define "settings"}}
-<form id="settings" class="card bg-base-100 shadow"
+<form id="settings" class="card bg-base-100 rounded-none shadow-none sm:rounded-box sm:shadow"
       hx-put="/p/{{.ID}}/settings" hx-trigger="change" hx-swap="outerHTML" hx-disinherit="*">
-  <div class="card-body gap-3">
+  <div class="card-body px-3 py-1 gap-0 sm:p-6 sm:gap-3">
     <div class="flex items-center gap-2">
       <input name="name" value="{{.Name}}" maxlength="100" required
-             class="input input-ghost text-2xl font-bold px-1 flex-1 min-w-0" title="Project name (click to rename)">
+             class="input input-ghost text-xl sm:text-2xl font-bold px-1 flex-1 min-w-0" title="Project name (click to rename)">
       <div class="dropdown dropdown-end">
         <div tabindex="0" role="button" class="btn btn-ghost btn-sm btn-square" title="Project menu">⋮</div>
         <ul tabindex="0" class="dropdown-content menu bg-base-100 rounded-box z-20 w-52 p-2 shadow">
@@ -14,8 +14,8 @@
         </ul>
       </div>
     </div>
-    <label class="label cursor-pointer w-fit gap-3">
-      <input type="checkbox" name="autoPlay" class="toggle toggle-primary" {{if .AutoPlay}}checked{{end}}>
+    <label class="label cursor-pointer w-fit gap-3 pb-1 sm:pb-0">
+      <input type="checkbox" name="autoPlay" class="toggle toggle-sm sm:toggle-md toggle-primary" {{if .AutoPlay}}checked{{end}}>
       <span>Auto play next song</span>
     </label>
   </div>
