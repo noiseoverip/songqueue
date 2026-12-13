@@ -26,7 +26,11 @@
 
 <div id="now-playing" class="fixed bottom-0 inset-x-0 z-40 bg-base-100 border-t border-base-300 shadow-lg hidden">
   <div class="max-w-3xl mx-auto px-3 py-3 sm:py-4 flex items-center gap-3 sm:gap-4">
-    <button class="btn btn-circle btn-primary np-btn" data-action="toggle" title="Play"><svg class="np-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></button>
+    <button class="btn btn-circle btn-primary np-btn np-toggle" data-action="toggle" title="Play">
+      <span class="np-toggle-icon"><svg class="np-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></span>
+      <!-- while Stop fades the song out, this ring fills around the button -->
+      <svg class="np-ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="np-ring-track" cx="50" cy="50" r="46"/><circle class="np-ring-arc" cx="50" cy="50" r="46" pathLength="1"/></svg>
+    </button>
     <div class="flex-1 min-w-0">
       <div class="np-name font-semibold text-lg leading-tight line-clamp-2 break-words sm:text-xl sm:line-clamp-1"></div>
       <div class="flex items-center gap-3 mt-2">

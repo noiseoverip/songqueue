@@ -21,8 +21,8 @@ type Project struct {
 	Name     string    `json:"name"`
 	Created  time.Time `json:"created"`
 	AutoPlay bool      `json:"autoPlay"`
-	// FadeOut is the project's default ease-out in seconds: used when a song
-	// is stopped, and at a song's end when it has no ease-out of its own.
+	// FadeOut is the ease-out in seconds used when a song is stopped with the
+	// Stop button. A song that ends by itself uses only its own ease in / out.
 	FadeOut float64          `json:"fadeOut"`
 	Files   map[string]*File `json:"files"`
 	Queue   []*Entry         `json:"queue"`

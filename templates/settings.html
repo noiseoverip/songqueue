@@ -19,8 +19,8 @@
         <input type="checkbox" name="autoPlay" class="toggle toggle-sm sm:toggle-md toggle-primary" {{if .AutoPlay}}checked{{end}}>
         <span>Auto play next song</span>
       </label>
-      <label class="label gap-2" title="Fade-out used when a song is stopped, and at the end of songs without their own ease out">
-        <span>Ease out</span>
+      <label class="label gap-2" title="Fade-out used when you click Stop (songs that end by themselves use only their own ease out)">
+        <span>Stop ease out</span>
         <input type="number" name="fadeOut" value="{{num .FadeOut}}" min="0" max="30" step="0.5" inputmode="decimal"
                class="input input-sm w-20 tabular-nums">
         <span>s</span>

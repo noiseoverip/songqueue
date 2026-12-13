@@ -157,7 +157,7 @@
       start: +d.start || 0,
       end: +d.end || 0,
       easeIn: +d.easeIn || 0,
-      easeOut: +d.easeOut || defaultFadeOut(),
+      easeOut: +d.easeOut || 0,
       volume: (d.volume === undefined ? 100 : +d.volume) / 100,
     };
   }
@@ -166,7 +166,8 @@
   const ICON_PLAY = '<svg class="np-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>';
   const ICON_STOP = '<svg class="np-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
 
-  // project setting: fade-out on Stop, and at the end of songs without their own
+  // project setting: the fade-out when Stop is clicked (a song that ends by
+  // itself uses only its own ease in / out)
   function defaultFadeOut() {
     const v = +$('#settings input[name="fadeOut"]')?.value;
     return v > 0 ? Math.min(v, 30) : 0;
@@ -224,7 +225,7 @@
     master: null, // device volume
     volume: storedVolume(),
     token: 0,
-    cur: null, // { entryId, preview, cfg, fading, then }
+    cur: null, // { entryId, preview, cfg, fading, fadeAt, fadeSecs }
     blobURL: null,
     endTimer: null,
     fadeTimer: null,
@@ -338,19 +339,25 @@
       }
     },
 
-    // (re)schedule the gain envelope from the current position to the end
-    schedule() {
+    // (re)schedule the gain envelope from the current position to the end.
+    // With `ramp` (seconds) the gain glides there from where it is now.
+    schedule(ramp = 0) {
       if (!this.cur || this.cur.fading || !this.ctx) return;
       const c = this.cur.cfg;
       const pos = this.audio.currentTime;
       const remaining = c.end - pos;
       const g = this.gain.gain;
       const now = this.ctx.currentTime;
+      const from = g.value;
       g.cancelScheduledValues(now);
       if (remaining <= 0.02) { this.finish(); return; }
       const n = clamp(Math.ceil(remaining * 20), 2, 40000);
       const curve = new Float32Array(n);
-      for (let i = 0; i < n; i++) curve[i] = this.envelope(pos + (remaining * i) / (n - 1));
+      for (let i = 0; i < n; i++) {
+        const dt = (remaining * i) / (n - 1);
+        const env = this.envelope(pos + dt);
+        curve[i] = dt < ramp ? from + (env - from) * (dt / ramp) : env;
+      }
       g.setValueCurveAtTime(curve, now, remaining);
       clearTimeout(this.endTimer);
       this.endTimer = setTimeout(() => this.checkEnd(true), remaining * 1000 + 30);
@@ -391,13 +398,12 @@
       renderPlaying();
     },
 
-    // Stop: fade out over the project's ease-out (a quick 0.3s without one,
-    // and for previews), then cue the next song and run `then`. Stopping
-    // again while it fades cuts the fade short.
-    stop({ fade = true, then = null } = {}) {
+    // Stop: fade out over the project's stop ease-out (a quick 0.3s without
+    // one, and for previews), then cue the next song. Calling it again while
+    // it fades cuts the fade short (see cancelStop to undo it instead).
+    stop({ fade = true } = {}) {
       const cur = this.cur;
       if (!cur) return;
-      if (then) cur.then = then;
       if (cur.fading || !fade) { this.ended(cur); return; }
       const remaining = cur.cfg.end - this.audio.currentTime;
       const secs = Math.min((!cur.preview && defaultFadeOut()) || 0.3, Math.max(remaining, 0));
@@ -410,7 +416,19 @@
       g.cancelScheduledValues(now);
       g.setValueAtTime(v, now);
       g.linearRampToValueAtTime(0, now + secs);
+      cur.fadeAt = performance.now();
+      cur.fadeSecs = secs;
       this.fadeTimer = setTimeout(() => { if (this.cur === cur) this.ended(cur); }, secs * 1000 + 30);
+      renderPlaying();
+    },
+
+    // Stop clicked again while fading: keep playing, back at the song's volume
+    cancelStop() {
+      const cur = this.cur;
+      if (!cur || !cur.fading) return;
+      clearTimeout(this.fadeTimer);
+      cur.fading = false;
+      this.schedule(0.4);
       renderPlaying();
     },
 
@@ -421,8 +439,7 @@
       this.halt();
       this.cur = null;
       if (!cur.preview) cueAfter(cur.entryId);
-      if (cur.then) cur.then();
-      else renderPlaying();
+      renderPlaying();
     },
 
     // jump to song position t (seconds), kept inside the trimmed range
@@ -431,14 +448,6 @@
       const c = this.cur.cfg;
       if (!(c.end < Number.MAX_VALUE)) return;
       this.audio.currentTime = clamp(t, c.start, c.end);
-    },
-
-    // fade out the current song, then start the next one
-    next() {
-      const cur = this.cur;
-      if (!cur || cur.preview) return;
-      const next = nextRow(cur.entryId);
-      this.stop({ then: next ? () => this.playRow(next) : null });
     },
   };
 
@@ -471,9 +480,12 @@
     if (bar) {
       bar.classList.toggle('hidden', !cur && !cued);
       const btn = $('[data-action="toggle"]', bar);
-      btn.innerHTML = cur ? ICON_STOP : ICON_PLAY;
-      btn.title = !cur ? 'Play' : cur.fading ? 'Stop now' : 'Stop';
+      $('.np-toggle-icon', btn).innerHTML = cur ? ICON_STOP : ICON_PLAY;
+      btn.title = !cur ? 'Play' : cur.fading ? 'Stopping… click to keep playing' : 'Stop';
       bar.classList.toggle('fading', !!cur?.fading);
+      if (!cur?.fading) $('.np-ring-arc', btn).style.strokeDashoffset = '';
+      // a playing song can only be stopped with Stop: no skipping ahead
+      $('[data-action="next"]', bar).disabled = !!cur;
       btn.classList.toggle('btn-error', !!cur);
       btn.classList.toggle('btn-primary', !cur);
       if (cur) {
@@ -508,6 +520,11 @@
     const bar = $('#now-playing');
     if (bar) {
       $('.np-progress', bar).value = frac;
+      // Stop's fade: a ring fills around the button until the song is silent
+      if (cur.fading) {
+        const done = clamp((performance.now() - cur.fadeAt) / (cur.fadeSecs * 1000), 0, 1);
+        $('.np-ring-arc', bar).style.strokeDashoffset = String(1 - done);
+      }
       $('.np-time', bar).textContent = c.end < Number.MAX_VALUE
         ? `${fmt(pos - c.start)} / ${fmt(len)}` : fmt(pos);
     }
@@ -572,7 +589,7 @@
       return {
         start: s, end: e,
         easeIn: +f('easeIn').value || 0,
-        easeOut: +f('easeOut').value || +form.dataset.defaultEaseOut || 0,
+        easeOut: +f('easeOut').value || 0,
         volume: (+f('volume').value || 0) / 100,
       };
     };
@@ -793,14 +810,17 @@
     if (row) Player.playRow(row); // inside the click: satisfies autoplay rules
   }
 
-  // stop and cue the following song, ready for the next Play
+  // Stop fades the song out and cues the following one; clicking again while
+  // it fades cancels the stop and the song carries on at its own volume
   function stopSong() {
-    Player.stop();
+    const cur = Player.cur;
+    if (cur?.fading && !cur.preview) Player.cancelStop();
+    else Player.stop();
   }
 
-  // Next: play the next song now, or (when stopped) just cue it
+  // Next: cue the following song (disabled while a song plays)
   function nextSong() {
-    if (Player.cur) { Player.next(); return; }
+    if (Player.cur) return;
     const row = cuedRow();
     if (row) cueAfter(row.dataset.entryId);
     renderPlaying();
@@ -835,9 +855,10 @@
         Player.audio.play().catch(() => {});
       }
     });
-    navigator.mediaSession.setActionHandler('pause', stopSong);
-    navigator.mediaSession.setActionHandler('stop', stopSong);
-    navigator.mediaSession.setActionHandler('nexttrack', () => Player.next());
+    // media keys / lock screen pause start the same fade as Stop (never undo it)
+    const mediaStop = () => { if (!Player.cur?.fading) Player.stop(); };
+    navigator.mediaSession.setActionHandler('pause', mediaStop);
+    navigator.mediaSession.setActionHandler('stop', mediaStop);
   }
 
   // Tell iOS (Safari 16.4+) this page plays music, like a media app: keeps

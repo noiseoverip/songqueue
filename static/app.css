@@ -22,6 +22,21 @@ body.queue-locked .queue-item:not(.playing):hover { background: transparent; }
 #now-playing .np-btn { width: 4.25rem; height: 4.25rem; flex-shrink: 0; }
 #now-playing .np-icon { width: 2rem; height: 2rem; fill: currentColor; }
 #now-playing.fading .np-name { opacity: .6; }
+/* Stop's fade-out: a ring around the button fills up until the song is silent;
+   the button pulses meanwhile (clicking it again keeps the song playing) */
+#now-playing .np-toggle { position: relative; overflow: visible; }
+#now-playing .np-toggle-icon { display: contents; }
+#now-playing .np-ring {
+  position: absolute; inset: -9px; width: calc(100% + 18px); height: calc(100% + 18px);
+  transform: rotate(-90deg); pointer-events: none; display: none;
+}
+#now-playing.fading .np-ring { display: block; }
+#now-playing .np-ring circle { fill: none; stroke-width: 6; }
+#now-playing .np-ring-track { stroke: color-mix(in oklab, var(--color-error) 20%, transparent); }
+#now-playing .np-ring-arc { stroke: var(--color-error); stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+#now-playing.fading .np-toggle { animation: np-pulse 1s ease-in-out infinite; }
+@keyframes np-pulse { 50% { opacity: .7; } }
+#now-playing [data-action="next"]:disabled { opacity: .35; }
 
 /* floating vertical volume slider (a rotated range input works on every browser) */
 #volume-float { bottom: calc(7.5rem + env(safe-area-inset-bottom)); touch-action: none; }
