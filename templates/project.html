@@ -26,8 +26,7 @@
 
 <div id="now-playing" class="fixed bottom-0 inset-x-0 z-40 bg-base-100 border-t border-base-300 shadow-lg hidden">
   <div class="max-w-3xl mx-auto px-3 py-3 sm:py-4 flex items-center gap-3 sm:gap-4">
-    <button class="btn btn-circle btn-primary np-btn-main" data-action="toggle" title="Play">▶</button>
-    <button class="btn btn-circle btn-ghost border-base-300 np-btn-next" data-action="next" title="Next">⏭</button>
+    <button class="btn btn-circle btn-primary np-btn" data-action="toggle" title="Play"><svg class="np-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></button>
     <div class="flex-1 min-w-0">
       <div class="np-name font-semibold text-lg leading-tight line-clamp-2 break-words sm:text-xl sm:line-clamp-1"></div>
       <div class="flex items-center gap-3 mt-2">
@@ -35,6 +34,7 @@
         <span class="np-time tabular-nums opacity-70 whitespace-nowrap text-sm sm:text-base"></span>
       </div>
     </div>
+    <button class="btn btn-circle btn-accent np-btn" data-action="next" title="Next song"><svg class="np-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6.5v11a1 1 0 0 0 1.53.85l8.3-5.5a1 1 0 0 0 0-1.7l-8.3-5.5A1 1 0 0 0 5 6.5z"/><rect x="16.5" y="5.5" width="2.5" height="13" rx="1.25"/></svg></button>
   </div>
 </div>
 {{template "foot"}}

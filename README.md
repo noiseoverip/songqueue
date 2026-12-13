@@ -75,6 +75,10 @@ Uses [Task](https://taskfile.dev) (`brew install go-task`). Settings are read fr
 
 Then open http://localhost:8080 and log in with one of the `AUTH_USERS`.
 
+For local testing put `MODE=test` in `.env`: authentication is off and every request is
+user `test`. The server then listens on localhost only, and refuses to start on Cloud Run
+(the deploy never sets `MODE`, and `.env` is not part of the image).
+
 Without Task:
 
 ```bash

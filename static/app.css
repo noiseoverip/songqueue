@@ -18,8 +18,9 @@ body.queue-locked .queue-item:not(.playing):hover { background: transparent; }
 
 /* bottom bar: big touch targets */
 #now-playing { padding-bottom: env(safe-area-inset-bottom); }
-#now-playing .np-btn-main { width: 4.25rem; height: 4.25rem; font-size: 1.75rem; }
-#now-playing .np-btn-next { width: 3.25rem; height: 3.25rem; font-size: 1.35rem; }
+/* Play (primary) / Stop (red) / Next (accent): same round buttons and icon style */
+#now-playing .np-btn { width: 4.25rem; height: 4.25rem; flex-shrink: 0; }
+#now-playing .np-icon { width: 2rem; height: 2rem; fill: currentColor; }
 #now-playing.fading .np-name { opacity: .6; }
 
 /* floating vertical volume slider (a rotated range input works on every browser) */

@@ -29,7 +29,14 @@ type Config struct {
 	Prefix      string
 	DataDir     string
 	MaxUploadMB int64
+	// TestMode (MODE=test) skips authentication for local testing: every
+	// request is treated as user "test". The server then only listens on
+	// localhost, and refuses to start on Cloud Run.
+	TestMode bool
 }
+
+// testUser is who every request is in MODE=test.
+const testUser = "test"
 
 func loadConfig() (*Config, error) {
 	c := &Config{
@@ -45,6 +52,18 @@ func loadConfig() (*Config, error) {
 			return nil, fmt.Errorf("invalid MAX_UPLOAD_MB %q", v)
 		}
 		c.MaxUploadMB = n
+	}
+	switch mode := os.Getenv("MODE"); mode {
+	case "":
+	case "test":
+		if os.Getenv("K_SERVICE") != "" {
+			return nil, errors.New("MODE=test is for local testing and is not allowed on Cloud Run")
+		}
+		c.TestMode = true
+		c.Addr = "127.0.0.1" + c.Addr // no authentication: keep it off the network
+		return c, nil
+	default:
+		return nil, fmt.Errorf("invalid MODE %q (only \"test\" is supported)", mode)
 	}
 	users, err := parseUsers(os.Getenv("AUTH_USERS"))
 	if err != nil {
@@ -79,6 +98,14 @@ func envOr(k, def string) string {
 		return v
 	}
 	return def
+}
+
+// testAuth lets every request in as testUser (MODE=test).
+func testAuth(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.SetBasicAuth(testUser, "")
+		next.ServeHTTP(w, r)
+	})
 }
 
 // basicAuth requires valid credentials from cfg.Users for every request.
@@ -131,9 +158,17 @@ func main() {
 	app.routes(mux)
 	mux.Handle("GET /static/", http.StripPrefix("/static/", staticHandler(http.FileServerFS(staticFS))))
 
+	var handler http.Handler
+	if cfg.TestMode {
+		log.Printf("MODE=test: authentication is OFF, every request is user %q", testUser)
+		handler = testAuth(mux)
+	} else {
+		handler = basicAuth(cfg.Users, mux)
+	}
+
 	srv := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           logRequests(basicAuth(cfg.Users, mux)),
+		Handler:           logRequests(handler),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 

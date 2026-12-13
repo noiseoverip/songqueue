@@ -4,7 +4,7 @@
     {
       "name": "songqueue",
       "runtimeExecutable": "sh",
-      "runtimeArgs": ["-c", "set -a; . ./.env.example; set +a; DATA_DIR=./data go run ."],
+      "runtimeArgs": ["-c", "set -a; . ./.env.example; [ -f .env ] && . ./.env; set +a; DATA_DIR=./data go run ."],
       "port": 8080
     }
   ]

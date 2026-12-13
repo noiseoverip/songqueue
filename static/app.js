@@ -162,6 +162,10 @@
     };
   }
 
+  // bottom bar icons (same look as the Next button in project.html)
+  const ICON_PLAY = '<svg class="np-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>';
+  const ICON_STOP = '<svg class="np-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
+
   // project setting: fade-out on Stop, and at the end of songs without their own
   function defaultFadeOut() {
     const v = +$('#settings input[name="fadeOut"]')?.value;
@@ -467,7 +471,7 @@
     if (bar) {
       bar.classList.toggle('hidden', !cur && !cued);
       const btn = $('[data-action="toggle"]', bar);
-      btn.textContent = cur ? '■' : '▶';
+      btn.innerHTML = cur ? ICON_STOP : ICON_PLAY;
       btn.title = !cur ? 'Play' : cur.fading ? 'Stop now' : 'Stop';
       bar.classList.toggle('fading', !!cur?.fading);
       btn.classList.toggle('btn-error', !!cur);

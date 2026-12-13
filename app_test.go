@@ -3,8 +3,41 @@ package main
 import (
 	"bytes"
 	"crypto/rand"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 )
+
+func TestTestMode(t *testing.T) {
+	t.Setenv("MODE", "test")
+	t.Setenv("AUTH_USERS", "")
+	t.Setenv("K_SERVICE", "")
+	t.Setenv("PORT", "9999")
+	cfg, err := loadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.TestMode || cfg.Addr != "127.0.0.1:9999" {
+		t.Fatalf("want test mode on localhost, got %+v", cfg)
+	}
+
+	var user string
+	h := testAuth(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { user, _, _ = r.BasicAuth() }))
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/", nil))
+	if user != testUser {
+		t.Fatalf("user = %q, want %q", user, testUser)
+	}
+
+	t.Setenv("K_SERVICE", "songqueue")
+	if _, err := loadConfig(); err == nil {
+		t.Error("MODE=test must be refused on Cloud Run")
+	}
+	t.Setenv("K_SERVICE", "")
+	t.Setenv("MODE", "prod")
+	if _, err := loadConfig(); err == nil {
+		t.Error("unknown MODE must be refused")
+	}
+}
 
 func TestParseUsers(t *testing.T) {
 	u, err := parseUsers(" alice:secret , bob:pa:ss ,")
