@@ -21,12 +21,12 @@
           data-ease-in="{{num $e.EaseIn}}"
           data-ease-out="{{num $e.EaseOut}}"
           data-volume="{{$e.Volume}}"
-          title="Click to play / stop">
+          title="Click to cue (play it with the button at the bottom)">
         <input type="hidden" name="order" value="{{$e.ID}}">
         <span class="drag-handle no-play cursor-grab opacity-40 hover:opacity-100 px-1 text-lg" title="Drag to reorder">⠿</span>
         <span class="w-5 sm:w-6 text-right tabular-nums opacity-50 text-xs sm:text-sm item-index">{{add $i 1}}</span>
         <span class="play-icon w-5 sm:w-6 text-center">
-          <span class="icon-idle opacity-40 group-hover:opacity-100">▶</span>
+          <span class="icon-idle text-primary">▶</span>
           <span class="icon-playing eq"><i></i><i></i><i></i></span>
         </span>
         <div class="flex-1 min-w-0">
@@ -34,7 +34,7 @@
           <div class="text-xs opacity-60 tabular-nums flex flex-wrap items-center gap-x-2">
             <span>{{fmtTime $e.Start}} → {{fmtTime $end}}</span>
             {{if gt $e.EaseIn 0.0}}<span title="Ease in">◢ {{num $e.EaseIn}}s</span>{{end}}
-            {{if gt $e.EaseOut 0.0}}<span title="Ease out">◣ {{num $e.EaseOut}}s</span>{{end}}
+            {{if gt $e.EaseOut 0.0}}<span title="Ease out">◣ {{num $e.EaseOut}}s</span>{{else if gt $p.FadeOut 0.0}}<span class="opacity-60" title="Ease out (project default)">◣ {{num $p.FadeOut}}s</span>{{end}}
             {{if ne $e.Volume 100}}<span title="Volume">🔊 {{$e.Volume}}%</span>{{end}}
             <span class="cached-badge badge badge-ghost badge-xs" title="Cached on this device">offline</span>
           </div>

@@ -1,5 +1,5 @@
 {{template "head" .Project.Name}}
-<main class="max-w-3xl mx-auto px-0 pt-1 sm:px-4 sm:pt-4 pb-32 space-y-1 sm:space-y-4">
+<main class="max-w-3xl mx-auto px-0 pt-1 sm:px-4 sm:pt-4 pb-40 space-y-1 sm:space-y-4">
   {{template "settings" .Project}}
 
   <form id="upload" class="card bg-base-100 rounded-none shadow-none sm:rounded-box sm:shadow"
@@ -17,16 +17,23 @@
   {{template "queue" .}}
 </main>
 
-<div id="now-playing" class="fixed bottom-0 inset-x-0 bg-base-100 border-t border-base-300 shadow-lg hidden">
-  <div class="max-w-3xl mx-auto p-2 sm:p-3 flex items-center gap-2 sm:gap-3">
-    <button class="btn btn-circle btn-error btn-sm" data-action="stop" title="Stop">■</button>
-    <button class="btn btn-circle btn-ghost btn-sm" data-action="next" title="Next">⏭</button>
+<!-- device volume, phones only: floats over the song list above the bar -->
+<div id="volume-float" class="sm:hidden fixed right-1.5 z-30 flex flex-col items-center gap-1 rounded-full border border-base-300 bg-base-100/90 shadow-lg backdrop-blur px-1 py-2">
+  <span class="volume-label text-xs font-semibold tabular-nums">100</span>
+  <div class="volume-track"><input type="range" class="volume-range" min="0" max="100" step="1" value="100" aria-label="Volume"></div>
+  <span class="text-lg leading-none" aria-hidden="true">🔊</span>
+</div>
+
+<div id="now-playing" class="fixed bottom-0 inset-x-0 z-40 bg-base-100 border-t border-base-300 shadow-lg hidden">
+  <div class="max-w-3xl mx-auto px-3 py-3 sm:py-4 flex items-center gap-3 sm:gap-4">
+    <button class="btn btn-circle btn-primary np-btn-main" data-action="toggle" title="Play">▶</button>
+    <button class="btn btn-circle btn-ghost border-base-300 np-btn-next" data-action="next" title="Next">⏭</button>
     <div class="flex-1 min-w-0">
-      <div class="flex justify-between items-baseline gap-2 text-sm">
-        <span class="np-name truncate font-semibold text-base"></span>
-        <span class="np-time tabular-nums opacity-70 whitespace-nowrap text-xs sm:text-sm"></span>
+      <div class="np-name font-semibold text-lg leading-tight line-clamp-2 break-words sm:text-xl sm:line-clamp-1"></div>
+      <div class="flex items-center gap-3 mt-2">
+        <div class="seek flex-1" title="Drag to seek"><progress class="np-progress progress progress-primary w-full h-2.5" value="0" max="1"></progress></div>
+        <span class="np-time tabular-nums opacity-70 whitespace-nowrap text-sm sm:text-base"></span>
       </div>
-      <div class="seek" title="Drag to seek"><progress class="np-progress progress progress-primary w-full" value="0" max="1"></progress></div>
     </div>
   </div>
 </div>

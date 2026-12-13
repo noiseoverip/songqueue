@@ -157,27 +157,73 @@
       start: +d.start || 0,
       end: +d.end || 0,
       easeIn: +d.easeIn || 0,
-      easeOut: +d.easeOut || 0,
+      easeOut: +d.easeOut || defaultFadeOut(),
       volume: (d.volume === undefined ? 100 : +d.volume) / 100,
     };
   }
 
-  // iOS suspends Web Audio when the screen locks, silencing anything routed
-  // through it, while a plain <audio> element keeps playing. So on iPhone/iPad
-  // the element plays directly: trimming still works, but fades and volume
-  // are skipped (iOS ignores audio.volume).
-  const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
-    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  // project setting: fade-out on Stop, and at the end of songs without their own
+  function defaultFadeOut() {
+    const v = +$('#settings input[name="fadeOut"]')?.value;
+    return v > 0 ? Math.min(v, 30) : 0;
+  }
+
+  // Keep the screen on while a song plays: iOS silences Web Audio when the
+  // phone locks, so the page must stay in front (locking by hand still stops it).
+  const WakeLock = {
+    lock: null,
+    want: false,
+    async sync(want) {
+      this.want = want;
+      if (want && !this.lock && navigator.wakeLock && document.visibilityState === 'visible') {
+        try {
+          const lock = await navigator.wakeLock.request('screen');
+          lock.addEventListener('release', () => { if (this.lock === lock) this.lock = null; });
+          this.lock = lock;
+          if (!this.want) this.sync(false); // stopped while we were asking
+        } catch (_) { /* not allowed (e.g. low battery): nothing to do */ }
+      } else if (!want && this.lock) {
+        const lock = this.lock;
+        this.lock = null;
+        lock.release().catch(() => {});
+      }
+    },
+  };
+
+  // master volume of this device (the floating slider on phones), 0..1
+  const VOLUME_KEY = 'songqueue-volume';
+  function storedVolume() {
+    const v = parseFloat(localStorage.getItem(VOLUME_KEY));
+    return Number.isFinite(v) ? clamp(v, 0, 1) : 1;
+  }
+
+  // The song the bottom Play button starts next. Clicking a song only changes
+  // this (and only while nothing plays); playback is started and stopped from
+  // the bottom bar alone, so a stray tap on the list never interrupts a song.
+  let cuedId = null;
+
+  function cuedRow() {
+    const rows = $$('#queue .queue-item');
+    return rows.find((r) => r.dataset.entryId === cuedId) || rows[0] || null;
+  }
+
+  // move the cue past entryId (stays put on the last song)
+  function cueAfter(entryId) {
+    const next = nextRow(entryId);
+    if (next) cuedId = next.dataset.entryId;
+  }
 
   const Player = {
     audio: new Audio(),
-    plain: IOS,
     ctx: null,
-    gain: null,
+    gain: null, // per-song envelope: volume, ease in / out, stop fade
+    master: null, // device volume
+    volume: storedVolume(),
     token: 0,
-    cur: null, // { entryId, preview, cfg }
+    cur: null, // { entryId, preview, cfg, fading, then }
     blobURL: null,
     endTimer: null,
+    fadeTimer: null,
 
     init() {
       const a = this.audio;
@@ -192,19 +238,26 @@
     },
 
     graph() {
-      if (this.plain) return;
       if (!this.ctx) {
         const AC = window.AudioContext || window.webkitAudioContext;
         this.ctx = new AC();
         const source = this.ctx.createMediaElementSource(this.audio);
         this.gain = this.ctx.createGain();
         this.gain.gain.value = 0;
-        source.connect(this.gain).connect(this.ctx.destination);
+        this.master = this.ctx.createGain();
+        this.master.gain.value = this.volume;
+        source.connect(this.gain).connect(this.master).connect(this.ctx.destination);
         // iOS moves the context to 'interrupted'/'suspended' on screen lock,
         // calls or app switches; bring it back as soon as it is allowed to run
         this.ctx.addEventListener('statechange', () => this.wake());
       }
       this.wake();
+    },
+
+    setVolume(v) {
+      this.volume = clamp(v, 0, 1);
+      try { localStorage.setItem(VOLUME_KEY, String(this.volume)); } catch (_) {}
+      if (this.master) this.master.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.03);
     },
 
     wake() {
@@ -269,7 +322,7 @@
         if (token !== this.token) return;
         console.error(e);
         toast(`Cannot play “${cfg.name || 'song'}”: ${e.message || e}`, 'error');
-        this.stop(false);
+        this.stop({ fade: false });
         return;
       }
       if ('mediaSession' in navigator) {
@@ -283,31 +336,25 @@
 
     // (re)schedule the gain envelope from the current position to the end
     schedule() {
-      if (!this.cur) return;
+      if (!this.cur || this.cur.fading || !this.ctx) return;
       const c = this.cur.cfg;
       const pos = this.audio.currentTime;
       const remaining = c.end - pos;
-      if (this.ctx) {
-        const g = this.gain.gain;
-        const now = this.ctx.currentTime;
-        g.cancelScheduledValues(now);
-        if (remaining > 0.02) {
-          const n = clamp(Math.ceil(remaining * 20), 2, 40000);
-          const curve = new Float32Array(n);
-          for (let i = 0; i < n; i++) curve[i] = this.envelope(pos + (remaining * i) / (n - 1));
-          g.setValueCurveAtTime(curve, now, remaining);
-        }
-      } else {
-        this.audio.volume = clamp(c.volume, 0, 1); // no-op on iOS, harmless elsewhere
-      }
+      const g = this.gain.gain;
+      const now = this.ctx.currentTime;
+      g.cancelScheduledValues(now);
       if (remaining <= 0.02) { this.finish(); return; }
+      const n = clamp(Math.ceil(remaining * 20), 2, 40000);
+      const curve = new Float32Array(n);
+      for (let i = 0; i < n; i++) curve[i] = this.envelope(pos + (remaining * i) / (n - 1));
+      g.setValueCurveAtTime(curve, now, remaining);
       clearTimeout(this.endTimer);
       this.endTimer = setTimeout(() => this.checkEnd(true), remaining * 1000 + 30);
     },
 
     // playback stalled (buffering): freeze the gain until 'playing' fires again
     hold() {
-      if (!this.cur || !this.ctx) return;
+      if (!this.cur || this.cur.fading || !this.ctx) return;
       clearTimeout(this.endTimer);
       const g = this.gain.gain;
       const now = this.ctx.currentTime;
@@ -324,52 +371,70 @@
       }
     },
 
+    // the song reached its end
     finish() {
-      if (!this.cur) return;
-      const { entryId, preview } = this.cur;
+      const cur = this.cur;
+      if (!cur) return;
+      if (cur.fading) { this.ended(cur); return; } // a Stop fade ran into the end
       this.token++;
       this.halt();
       this.cur = null;
-      renderPlaying();
-      if (!preview && autoPlay()) {
-        const next = nextRow(entryId);
-        if (next) this.playRow(next);
+      if (!cur.preview) {
+        const next = nextRow(cur.entryId);
+        if (next && autoPlay()) { this.playRow(next); return; }
+        cueAfter(cur.entryId);
       }
+      renderPlaying();
     },
 
-    stop(fade = true) {
-      if (!this.cur) return;
-      const token = ++this.token;
-      this.cur = null;
+    // Stop: fade out over the project's ease-out (a quick 0.3s without one,
+    // and for previews), then cue the next song and run `then`. Stopping
+    // again while it fades cuts the fade short.
+    stop({ fade = true, then = null } = {}) {
+      const cur = this.cur;
+      if (!cur) return;
+      if (then) cur.then = then;
+      if (cur.fading || !fade) { this.ended(cur); return; }
+      const remaining = cur.cfg.end - this.audio.currentTime;
+      const secs = Math.min((!cur.preview && defaultFadeOut()) || 0.3, Math.max(remaining, 0));
+      if (!this.ctx || this.audio.paused || secs < 0.05) { this.ended(cur); return; }
+      cur.fading = true;
       clearTimeout(this.endTimer);
+      const g = this.gain.gain;
+      const now = this.ctx.currentTime;
+      const v = g.value;
+      g.cancelScheduledValues(now);
+      g.setValueAtTime(v, now);
+      g.linearRampToValueAtTime(0, now + secs);
+      this.fadeTimer = setTimeout(() => { if (this.cur === cur) this.ended(cur); }, secs * 1000 + 30);
       renderPlaying();
-      if (fade && this.ctx && !this.audio.paused) {
-        const g = this.gain.gain;
-        const now = this.ctx.currentTime;
-        const v = g.value;
-        g.cancelScheduledValues(now);
-        g.setValueAtTime(v, now);
-        g.linearRampToValueAtTime(0, now + 0.3);
-        setTimeout(() => { if (token === this.token) this.audio.pause(); }, 320);
-      } else {
-        this.halt();
-      }
+    },
+
+    // a stopped song is over: silence it and move the cue on
+    ended(cur) {
+      clearTimeout(this.fadeTimer);
+      this.token++;
+      this.halt();
+      this.cur = null;
+      if (!cur.preview) cueAfter(cur.entryId);
+      if (cur.then) cur.then();
+      else renderPlaying();
     },
 
     // jump to song position t (seconds), kept inside the trimmed range
     seek(t) {
-      if (!this.cur || this.audio.readyState < 1) return;
+      if (!this.cur || this.cur.fading || this.audio.readyState < 1) return;
       const c = this.cur.cfg;
       if (!(c.end < Number.MAX_VALUE)) return;
       this.audio.currentTime = clamp(t, c.start, c.end);
     },
 
+    // fade out the current song, then start the next one
     next() {
       const cur = this.cur;
       if (!cur || cur.preview) return;
       const next = nextRow(cur.entryId);
-      if (next) this.playRow(next);
-      else this.stop();
+      this.stop({ then: next ? () => this.playRow(next) : null });
     },
   };
 
@@ -389,13 +454,32 @@
 
   function renderPlaying() {
     const cur = Player.cur;
+    if (cur && !cur.preview) cuedId = cur.entryId;
+    const cued = cur ? null : cuedRow();
     $$('.queue-item').forEach((r) => {
       r.classList.toggle('playing', !!cur && r.dataset.entryId === cur.entryId);
+      r.classList.toggle('cued', r === cued);
     });
+    // while a song plays, clicks on the list do nothing (menus still work)
+    document.body.classList.toggle('queue-locked', !!cur && !cur.preview);
+    WakeLock.sync(!!cur);
     const bar = $('#now-playing');
     if (bar) {
-      bar.classList.toggle('hidden', !cur);
-      if (cur) $('.np-name', bar).textContent = (cur.preview ? 'Preview: ' : '') + (cur.cfg.name || '');
+      bar.classList.toggle('hidden', !cur && !cued);
+      const btn = $('[data-action="toggle"]', bar);
+      btn.textContent = cur ? '■' : '▶';
+      btn.title = !cur ? 'Play' : cur.fading ? 'Stop now' : 'Stop';
+      bar.classList.toggle('fading', !!cur?.fading);
+      btn.classList.toggle('btn-error', !!cur);
+      btn.classList.toggle('btn-primary', !cur);
+      if (cur) {
+        $('.np-name', bar).textContent = (cur.preview ? 'Preview: ' : '') + (cur.cfg.name || '');
+      } else if (cued) {
+        const c = cfgFromRow(cued);
+        $('.np-name', bar).textContent = c.name || '';
+        $('.np-time', bar).textContent = c.end > c.start ? fmt(c.end - c.start) : '';
+        $('.np-progress', bar).value = 0;
+      }
     }
     if (cur && !ticking) {
       ticking = true;
@@ -484,7 +568,7 @@
       return {
         start: s, end: e,
         easeIn: +f('easeIn').value || 0,
-        easeOut: +f('easeOut').value || 0,
+        easeOut: +f('easeOut').value || +form.dataset.defaultEaseOut || 0,
         volume: (+f('volume').value || 0) / 100,
       };
     };
@@ -550,7 +634,9 @@
       const b = e.target.closest('[data-preview]');
       if (!b) return;
       const mode = b.dataset.preview;
-      if (mode === 'stop') { Player.stop(); return; }
+      const live = Player.cur && !Player.cur.preview;
+      if (mode === 'stop') { if (!live) Player.stop(); return; }
+      if (live) { toast('Stop the playing song first to preview', 'error'); return; }
       const v = values();
       const cfg = { ...v, name: f('name').value, src: form.dataset.src };
       const from = mode === 'end' ? Math.max(v.start, v.end - v.easeOut - 5) : v.start;
@@ -680,19 +766,41 @@
 
     const action = e.target.closest('[data-action]');
     if (action) {
-      if (action.dataset.action === 'stop') Player.stop();
-      if (action.dataset.action === 'next') Player.next();
+      if (action.dataset.action === 'toggle') togglePlay();
+      if (action.dataset.action === 'next') nextSong();
       if (action.dataset.action === 'copy-link') {
         navigator.clipboard.writeText(location.href).then(() => toast('Project link copied', 'success'));
       }
       return;
     }
 
+    // clicking a song only cues it, and only while nothing is playing
     const row = e.target.closest('.queue-item');
-    if (!row || e.target.closest('.no-play')) return;
-    if (Player.cur && !Player.cur.preview && Player.cur.entryId === row.dataset.entryId) Player.stop();
-    else Player.playRow(row);
+    if (!row || e.target.closest('.no-play') || Player.cur) return;
+    cuedId = row.dataset.entryId;
+    renderPlaying();
+    SongCache.fetch(row.dataset.src);
   });
+
+  // the bottom bar's Play / Stop button
+  function togglePlay() {
+    if (Player.cur) { stopSong(); return; }
+    const row = cuedRow();
+    if (row) Player.playRow(row); // inside the click: satisfies autoplay rules
+  }
+
+  // stop and cue the following song, ready for the next Play
+  function stopSong() {
+    Player.stop();
+  }
+
+  // Next: play the next song now, or (when stopped) just cue it
+  function nextSong() {
+    if (Player.cur) { Player.next(); return; }
+    const row = cuedRow();
+    if (row) cueAfter(row.dataset.entryId);
+    renderPlaying();
+  }
 
   // right click on a song opens its menu
   document.addEventListener('contextmenu', (e) => {
@@ -702,10 +810,11 @@
     $('.menu-button', row).focus();
   });
 
-  // Space stops the current song (when not typing)
+  // Space = the bottom Play / Stop button (when not typing)
   document.addEventListener('keydown', (e) => {
     if (e.code !== 'Space' || e.target.closest('input, textarea, button, [contenteditable], dialog')) return;
-    if (Player.cur) { e.preventDefault(); Player.stop(); }
+    e.preventDefault();
+    togglePlay();
   });
 
   document.addEventListener('htmx:responseError', (e) => {
@@ -722,8 +831,8 @@
         Player.audio.play().catch(() => {});
       }
     });
-    navigator.mediaSession.setActionHandler('pause', () => Player.stop());
-    navigator.mediaSession.setActionHandler('stop', () => Player.stop());
+    navigator.mediaSession.setActionHandler('pause', stopSong);
+    navigator.mediaSession.setActionHandler('stop', stopSong);
     navigator.mediaSession.setActionHandler('nexttrack', () => Player.next());
   }
 
@@ -732,10 +841,23 @@
   if (navigator.audioSession) {
     try { navigator.audioSession.type = 'playback'; } catch (_) {}
   }
-  const wakeAudio = () => { if (Player.cur) Player.wake(); };
+  const wakeAudio = () => {
+    if (!Player.cur) return;
+    Player.wake();
+    WakeLock.sync(true); // the browser drops the wake lock when the page hides
+  };
   document.addEventListener('visibilitychange', wakeAudio);
   window.addEventListener('pageshow', wakeAudio);
   window.addEventListener('focus', wakeAudio);
+
+  // floating volume slider (phones)
+  const volRange = $('#volume-float .volume-range');
+  if (volRange) {
+    const show = () => { $('#volume-float .volume-label').textContent = volRange.value; };
+    volRange.value = Math.round(Player.volume * 100);
+    show();
+    volRange.addEventListener('input', () => { Player.setVolume(volRange.value / 100); show(); });
+  }
 
   Player.init();
   window.SongQueue = { Player, SongCache }; // handy for debugging

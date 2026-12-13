@@ -1,12 +1,34 @@
+.queue-item .icon-idle,
 .queue-item .icon-playing,
 .queue-item .cached-badge { display: none; }
+/* the song the bottom Play button will start */
+.queue-item.cued { box-shadow: inset 0 0 0 2px var(--color-primary); }
+.queue-item.cued .icon-idle { display: inline; }
+/* while a song plays the list is not clickable (menus and seeking still are) */
+body.queue-locked .queue-item { cursor: default; }
+body.queue-locked .queue-item:not(.playing):hover { background: transparent; }
 .queue-item.is-cached .cached-badge { display: inline-flex; }
 .queue-item.playing { background: color-mix(in oklab, var(--color-primary) 12%, transparent); }
-.queue-item.playing .icon-idle { display: none; }
 .queue-item.playing .icon-playing { display: inline-flex; }
 .queue-item .item-seek { display: none; }
 .queue-item.playing .item-seek { display: block; }
 .queue-item.sortable-ghost { opacity: .4; }
+/* phones: keep the song menus clear of the floating volume slider */
+@media (width < 40rem) { .queue-list { padding-right: 2.75rem; } }
+
+/* bottom bar: big touch targets */
+#now-playing { padding-bottom: env(safe-area-inset-bottom); }
+#now-playing .np-btn-main { width: 4.25rem; height: 4.25rem; font-size: 1.75rem; }
+#now-playing .np-btn-next { width: 3.25rem; height: 3.25rem; font-size: 1.35rem; }
+#now-playing.fading .np-name { opacity: .6; }
+
+/* floating vertical volume slider (a rotated range input works on every browser) */
+#volume-float { bottom: calc(7.5rem + env(safe-area-inset-bottom)); touch-action: none; }
+#volume-float .volume-track { width: 2.25rem; height: 10rem; position: relative; }
+#volume-float .volume-range {
+  position: absolute; left: 50%; top: 50%; width: 10rem; height: 2.25rem; margin: 0;
+  transform: translate(-50%, -50%) rotate(-90deg); accent-color: var(--color-primary);
+}
 
 /* progress bars of the playing song: click or drag to seek. The padding
    gives the thin bar a taller hit area without moving the layout. */

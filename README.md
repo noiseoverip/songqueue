@@ -10,8 +10,11 @@ Go + htmx + daisyUI (Tailwind) + a bit of plain JavaScript. See [requirements.md
 - **Projects** – each has its own URL, `/p/<project-id>` (id derived from the name).
 - **Upload** mp3 files (drop or pick, several at once). Files are validated server side
   (MPEG audio frames must be present) and stored in Google Cloud Storage.
-- **Queue** – drag the `⠿` handle to reorder. Click a song to start/stop it; the playing
-  song shows an equalizer and progress, and a bar at the bottom has Stop / Next. Click or
+- **Queue** – drag the `⠿` handle to reorder. Playback is controlled only from the bar at
+  the bottom: *Play* starts the cued song (outlined, ▶), *Stop* stops it and cues the next
+  one, *Next* skips ahead (Space = Play / Stop). Click a song to cue it; while a song plays,
+  clicks on the list do nothing, so a stray tap can't interrupt it – scrolling, reordering
+  and the song menu still work. The playing song shows an equalizer and progress; click or
   drag either progress bar to jump forward or back within the song's trimmed range.
 - **Song menu** (`⋮` or right click): *Edit / rename…*, *Duplicate* (a new queue entry that
   references the same mp3 – nothing is copied), *Delete* (the mp3 is removed once no entry
@@ -19,7 +22,12 @@ Go + htmx + daisyUI (Tailwind) + a bit of plain JavaScript. See [requirements.md
 - **Per-song settings**: display name, start / end (drag the handles on the bar),
   ease in, ease out, volume 0–200%. The bar draws the resulting volume envelope, and
   *Preview start* / *Preview ending* play it before saving.
-- **Project settings**: rename, auto play next song, copy link, delete project.
+- **Project settings**: rename, auto play next song, default *ease out* (seconds: Stop and
+  Next fade the song out over it, and it is used at the end of songs without their own
+  ease out), copy link, delete project.
+- **Phones**: a floating volume slider over the list sets this device's volume (kept
+  between visits). The screen stays on while a song plays, because iOS mutes web audio
+  once the phone locks, so locking it by hand stops the music.
 - **Client-side cache**: every song of an open project is downloaded into the browser's
   Cache Storage and reused for 7 days (the "offline" badge shows which are cached), so
   playback keeps working if the network drops. Song responses also carry

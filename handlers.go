@@ -144,6 +144,9 @@ func (a *App) updateSettings(w http.ResponseWriter, r *http.Request) {
 			p.Name = name
 		}
 		p.AutoPlay = r.FormValue("autoPlay") == "on"
+		if r.Form.Has("fadeOut") {
+			p.FadeOut = math.Min(math.Max(formFloat(r, "fadeOut"), 0), 30)
+		}
 		return nil
 	})
 	if err != nil {

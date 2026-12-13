@@ -17,12 +17,15 @@ import (
 // projects/<id>/project.json; uploaded mp3 files live under
 // projects/<id>/files/<fileID>.mp3.
 type Project struct {
-	ID       string           `json:"id"`
-	Name     string           `json:"name"`
-	Created  time.Time        `json:"created"`
-	AutoPlay bool             `json:"autoPlay"`
-	Files    map[string]*File `json:"files"`
-	Queue    []*Entry         `json:"queue"`
+	ID       string    `json:"id"`
+	Name     string    `json:"name"`
+	Created  time.Time `json:"created"`
+	AutoPlay bool      `json:"autoPlay"`
+	// FadeOut is the project's default ease-out in seconds: used when a song
+	// is stopped, and at a song's end when it has no ease-out of its own.
+	FadeOut float64          `json:"fadeOut"`
+	Files   map[string]*File `json:"files"`
+	Queue   []*Entry         `json:"queue"`
 }
 
 // File is an uploaded mp3. Several queue entries may reference one file.

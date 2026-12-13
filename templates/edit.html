@@ -11,7 +11,8 @@
           hx-on::after-request="if (event.detail.successful) this.closest('dialog').close()"
           data-entry-id="{{.Entry.ID}}"
           data-src="/p/{{.Project.ID}}/files/{{.Entry.FileID}}"
-          data-duration="{{num .File.Duration}}">
+          data-duration="{{num .File.Duration}}"
+          data-default-ease-out="{{num .Project.FadeOut}}">
       <label class="form-control w-full block">
         <span class="label-text text-sm">Display name</span>
         <input name="name" value="{{.Entry.Name}}" class="input w-full" required maxlength="200">
@@ -53,6 +54,7 @@
           <input type="range" name="easeIn" min="0" max="30" step="0.5" value="{{num .Entry.EaseIn}}" class="range range-sm range-primary mt-1">
         </label>
         <label class="text-sm">Ease out: <b class="tabular-nums" data-out="easeOut"></b>s
+          {{if gt .Project.FadeOut 0.0}}<span class="ease-out-default text-xs opacity-60">(0 = project default {{num .Project.FadeOut}}s)</span>{{end}}
           <input type="range" name="easeOut" min="0" max="30" step="0.5" value="{{num .Entry.EaseOut}}" class="range range-sm range-primary mt-1">
         </label>
         <label class="text-sm">Volume: <b class="tabular-nums" data-out="volume"></b>%
