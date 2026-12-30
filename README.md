@@ -3,6 +3,10 @@
 A small web app for running a song queue: upload mp3s into a project, order them by
 dragging, trim/fade/boost each one, and play them one after another.
 
+**[Docs with screenshots](https://noiseoverip.github.io/songqueue/)** (source: [docs/index.html](docs/index.html))
+
+![A project playing its first song](docs/img/playing.png)
+
 Go + htmx + daisyUI (Tailwind) + a bit of plain JavaScript. See [requirements.md](requirements.md).
 
 ## Features
@@ -47,10 +51,11 @@ Go + htmx + daisyUI (Tailwind) + a bit of plain JavaScript. See [requirements.md
 | `DATA_DIR`      | Local storage dir when `GCS_BUCKET` is empty (default `./data`)             |
 | `PORT`          | Listen port (default `8080`)                                                |
 | `MAX_UPLOAD_MB` | Max size of one upload request (default `100`)                             |
+| `MODE`          | `test` turns authentication off for local testing (see below)               |
 
 GCS credentials come from Application Default Credentials
 (`gcloud auth application-default login` locally, the service account on Cloud Run).
-The service account needs `roles/storage.objectAdmin` on the bucket.
+The service account needs `roles/storage.objectUser` on the bucket.
 
 Storage layout:
 

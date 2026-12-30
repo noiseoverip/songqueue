@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SongQueue docs</title>
+<meta name="description" content="A small self-hosted web app that plays your mp3s in order, with trims, fades and volume set per song.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎵</text></svg>">
+<style>
+:root { color-scheme: light dark; --bg:#fff; --fg:#1d1b26; --muted:#5f5b6e; --line:#e3e0ec; --soft:#f6f5fa; --accent:#422ad5; }
+@media (prefers-color-scheme: dark) { :root { --bg:#16141d; --fg:#eceaf4; --muted:#a7a2b8; --line:#322e40; --soft:#201d2a; --accent:#a99bff; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font:17px/1.6 system-ui, sans-serif; }
+main, header, footer { max-width: 860px; margin: 0 auto; padding: 0 20px; }
+header { padding-top: 56px; }
+h1 { font-size: 2.4rem; line-height: 1.15; margin: 0 0 12px; }
+h2 { font-size: 1.5rem; line-height: 1.25; margin: 64px 0 12px; }
+header p { font-size: 1.15rem; color: var(--muted); max-width: 40em; margin: 0; }
+nav { display:flex; flex-wrap:wrap; gap:6px 20px; margin: 24px 0 32px; }
+a { color: var(--accent); }
+img { display:block; max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; }
+figure { margin: 24px 0; }
+figcaption { color: var(--muted); font-size: .92rem; margin-top: 8px; }
+.side { display:grid; grid-template-columns: minmax(0,1fr) 280px; gap: 36px; align-items:start; }
+.side figure { margin: 0; }
+@media (max-width: 700px) { .side { grid-template-columns: 1fr; } .side img { max-width: 280px; } }
+pre { background:var(--soft); border:1px solid var(--line); border-radius:8px; padding:14px 16px; overflow-x:auto; font-size:.9rem; }
+code { font-family: ui-monospace, Menlo, monospace; font-size:.92em; }
+.scroll { overflow-x:auto; }
+table { border-collapse: collapse; width:100%; font-size:.95rem; }
+th, td { text-align:left; vertical-align:top; padding:8px 16px 8px 0; border-bottom:1px solid var(--line); }
+footer { margin-top:64px; padding-bottom:48px; color:var(--muted); font-size:.92rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎵 SongQueue</h1>
+  <p>A small self-hosted web app that plays your mp3s in order. Trim each song, fade it in and out, set its volume, and run the whole event from one button.</p>
+  <nav>
+    <a href="#start">Run it</a><a href="#queue">Build a queue</a><a href="#edit">Edit a song</a><a href="#play">Play</a><a href="#phone">On a phone</a><a href="#config">Configuration</a><a href="https://github.com/noiseoverip/songqueue">Source on GitHub</a>
+  </nav>
+  <img src="img/playing.png" width="1600" height="1164" alt="A SongQueue project playing the first of five songs, with a red Stop button in the bottom bar">
+</header>
+<main>
+  <h2 id="start">Run it</h2>
+  <p>You need Go and <a href="https://taskfile.dev">Task</a>. Without any setup, songs are stored in <code>./data</code> and the login is the demo user in <code>.env.example</code>.</p>
+<pre><code>git clone https://github.com/noiseoverip/songqueue.git
+cd songqueue
+task run</code></pre>
+  <p>Open <a href="http://localhost:8080">http://localhost:8080</a>. To set your own logins, copy <code>.env.example</code> to <code>.env</code> and change <code>AUTH_USERS</code>.</p>
+
+  <h2 id="queue">Build a queue</h2>
+  <p>Create a project for each event. Its address comes from its name, so “Saturday party” lives at <code>/p/saturday-party</code> and you can share that link with anyone who has a login.</p>
+  <figure><img src="img/projects.png" width="1600" height="1164" loading="lazy" alt="The start page with a New project box and a list of three projects"></figure>
+  <p>Drop mp3 files on the page to add them. Drag the <code>⠿</code> handle to change the order. The <code>⋮</code> menu, or a right click, lets you edit, duplicate or delete a song. A duplicate reuses the same file with its own settings, which is handy for playing two parts of one song.</p>
+  <figure><img src="img/queue.png" width="1600" height="1164" loading="lazy" alt="A project with five songs, showing the trim times and fades of each">
+  <figcaption>Each row shows the part that plays, its fades, and its volume when it isn’t 100%. “Offline” means the song is saved in this browser.</figcaption></figure>
+
+  <h2 id="edit">Edit a song</h2>
+  <p>Drag the two handles to choose where the song starts and ends. Ease in and ease out set the fades, and volume goes from 0 to 200% to even out quiet and loud recordings. The shape on the bar is the volume you will hear. Use the preview buttons to check the start and the ending before saving.</p>
+  <figure><img src="img/edit.png" width="1600" height="1164" loading="lazy" alt="The Edit song dialog with trim handles, fade sliders and a volume slider"></figure>
+
+  <h2 id="play">Play</h2>
+  <p>Click a song to cue it, then press Play or the space bar. While a song plays, clicks on the list do nothing, so a stray tap can’t interrupt it. Drag a progress bar to jump within the song.</p>
+  <p>Stop fades the song out over the project’s <em>Stop ease out</em> time and cues the next one. A ring fills around the button during the fade. Press it again to cancel and keep playing.</p>
+  <figure><img src="img/stopping.png" width="1500" height="220" loading="lazy" alt="The bottom bar during a fade, with a ring partly filled around the Stop button"></figure>
+  <p>With <em>Auto play next song</em> on, the queue runs by itself. Turn it off to start each song by hand.</p>
+
+  <h2 id="phone">On a phone</h2>
+  <div class="side">
+    <div>
+      <p>The same page works on a phone, with bigger titles and a volume slider for that device.</p>
+      <p>The screen stays on while a song plays. Don’t lock the phone by hand: iOS mutes web audio when it locks, and the music stops.</p>
+      <p>Every song in an open project is saved in the browser for 7 days, so playback continues if the network drops. Open the project once before the event and wait for the “offline” badges.</p>
+    </div>
+    <figure><img src="img/phone.png" width="647" height="1400" loading="lazy" alt="SongQueue on a phone, with a vertical volume slider on the right"></figure>
+  </div>
+
+  <h2 id="config">Configuration</h2>
+  <div class="scroll"><table>
+    <tr><th>Variable</th><th>What it does</th></tr>
+    <tr><td><code>AUTH_USERS</code></td><td>Required. Logins as <code>USER:PASSWORD,USER:PASSWORD</code>.</td></tr>
+    <tr><td><code>GCS_BUCKET</code></td><td>Google Cloud Storage bucket for songs and projects. When empty, <code>DATA_DIR</code> is used.</td></tr>
+    <tr><td><code>GCS_PREFIX</code></td><td>Optional folder inside the bucket.</td></tr>
+    <tr><td><code>DATA_DIR</code></td><td>Local storage folder. Default <code>./data</code>.</td></tr>
+    <tr><td><code>PORT</code></td><td>Default <code>8080</code>.</td></tr>
+    <tr><td><code>MAX_UPLOAD_MB</code></td><td>Largest upload. Default <code>100</code>.</td></tr>
+    <tr><td><code>MODE</code></td><td>Set to <code>test</code> to turn logins off for local testing. The server then listens on localhost only.</td></tr>
+  </table></div>
+  <p>Run one instance only, because changes are locked in memory. Serve it over HTTPS, because basic auth sends the password with every request. The <a href="https://github.com/noiseoverip/songqueue#deploy-cloud-run">README</a> covers deploying to Cloud Run.</p>
+</main>
+<footer>The songs in these screenshots are made up.</footer>
+</body>
+</html>
