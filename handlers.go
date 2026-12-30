@@ -125,7 +125,13 @@ func (a *App) createProject(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	w.Header().Set("HX-Redirect", "/p/"+p.ID)
+	// htmx never sees the headers of a 3xx (the browser follows it first), so
+	// HX-Redirect has to go out on a 2xx.
+	if r.Header.Get("HX-Request") == "true" {
+		w.Header().Set("HX-Redirect", "/p/"+p.ID)
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 	http.Redirect(w, r, "/p/"+p.ID, http.StatusSeeOther)
 }
 

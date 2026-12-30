@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -81,5 +82,35 @@ func TestEntryNormalize(t *testing.T) {
 func TestSlugify(t *testing.T) {
 	if got := slugify("  Saturday Party!! 2026 "); got != "saturday-party-2026" {
 		t.Fatal(got)
+	}
+}
+
+func TestCreateProjectRedirect(t *testing.T) {
+	store, err := newLocalStorage(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, err := newApp(NewRepo(store), 1<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	app.routes(mux)
+	post := func(name string, htmx bool) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("POST", "/projects", strings.NewReader("name="+name))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		if htmx {
+			r.Header.Set("HX-Request", "true")
+		}
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		return w
+	}
+	// htmx only honours HX-Redirect on a 2xx response
+	if w := post("one", true); w.Code != http.StatusNoContent || w.Header().Get("HX-Redirect") != "/p/one" {
+		t.Fatalf("htmx: got %d %v", w.Code, w.Header())
+	}
+	if w := post("two", false); w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/p/two" {
+		t.Fatalf("plain form: got %d %v", w.Code, w.Header())
 	}
 }
